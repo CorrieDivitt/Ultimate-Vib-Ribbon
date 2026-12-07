@@ -45,6 +45,10 @@ const char* const kContexts[kLanguages][kContextCount] = {
     {"Im Spiel", "Menüs"}, {"Playing", "Menus"}, {"Jugando", "Menús"}, {"En jeu", "Menus"}, {"In gioco", "Menu"}};
 const char* const kReset[kLanguages] = {"Standard wiederherstellen", "Reset to defaults", "Restablecer", "Réinitialiser",
                                         "Ripristina predefiniti"};
+const char* const kAskReset[kLanguages] = {"Steuerung zurücksetzen?", "Reset controls to default?",
+                                           "¿Restablecer los controles?", "Réinitialiser les commandes?",
+                                           "Ripristinare i comandi predefiniti?"};
+const char* const kCancel[kLanguages] = {"Abbrechen", "Cancel", "Cancelar", "Annuler", "Annulla"};
 const char* const kBack[kLanguages] = {"Zurück", "Back", "Volver", "Retour", "Indietro"};
 const char* const kNone[kLanguages] = {"Keine", "None", "Ninguno", "Aucun", "Nessuno"};
 const char* const kPressSet[kLanguages] = {"Taste drücken (%d)", "Press a button (%d)", "Pulsa un botón (%d)",
@@ -80,7 +84,7 @@ const char* const kPlaces[kLanguages][4] = {
 };
 const char* const kDpad[kLanguages] = {"Steuerkreuz", "D-pad", "Cruceta", "Croix", "Croce"};
 
-std::string format(const char* pattern, const std::string& a, const std::string& b = {}) {
+std::string fill_note(const char* pattern, const std::string& a, const std::string& b = {}) {
   char buf[256];
   std::snprintf(buf, sizeof buf, pattern, a.c_str(), b.c_str());
   return buf;
@@ -136,6 +140,10 @@ std::string ControlsScreen::button_name(Device d, std::uint32_t b) const {
       case vr_button::kMenu: return "Menu";
       case vr_button::kLeftStick: return "L stick";
       case vr_button::kRightStick: return "R stick";
+      case vr_button::kStickUp: return "L stick " + std::string(kControlNames[l][int(Control::Up)]);
+      case vr_button::kStickDown: return "L stick " + std::string(kControlNames[l][int(Control::Down)]);
+      case vr_button::kStickLeft: return "L stick " + std::string(kControlNames[l][int(Control::Left)]);
+      case vr_button::kStickRight: return "L stick " + std::string(kControlNames[l][int(Control::Right)]);
       default: return "?";
     }
   }
@@ -160,6 +168,7 @@ std::string ControlsScreen::button_name(Device d, std::uint32_t b) const {
 }
 
 std::string ControlsScreen::title() const {
+  if (asking_) return to_font_text(kAskReset[language_]);
   std::string t = kTitle[language_];
   if (level_ == Level::Touch) return to_font_text(t + ": " + kTouchScreen[language_]);
   if (level_ != Level::Devices) t += std::string(": ") + kDevices[language_][int(device_)];
@@ -180,7 +189,12 @@ int ControlsScreen::row_count() const {
 std::vector<ControlsScreen::Row> ControlsScreen::rows(const Options& o) const {
   const int l = language_;
   std::vector<Row> out;
-  auto row = [&](const std::string& label, const std::string& value) { out.push_back({to_font_text(label), to_font_text(value)}); };
+  auto row = [&](const std::string& left, const std::string& right) { out.push_back({to_font_text(left), to_font_text(right)}); };
+  if (asking_) {  // Reset to defaults: Confirm or Cancel
+    row(kControlNames[l][int(Control::Confirm)], "");
+    row(kCancel[l], "");
+    return out;
+  }
   char wait_text[96] = {};
   if (waiting()) std::snprintf(wait_text, sizeof wait_text, adding_ ? kPressAdd[l] : kPressSet[l], int(std::ceil(wait_)));
   switch (level_) {
@@ -224,6 +238,7 @@ std::vector<ControlsScreen::Row> ControlsScreen::rows(const Options& o) const {
 std::string ControlsScreen::note() const { return note_left_ > 0 && note_ != Note::None ? to_font_text(note_text_) : std::string(); }
 
 std::string ControlsScreen::hint() const {
+  if (asking_) return {};
   if (waiting()) return to_font_text(kHintWait[language_]);
   if (level_ == Level::Controls && cursor_ < int(controls_in(context_).size())) return to_font_text(kHintControls[language_]);
   if (level_ == Level::Touch && cursor_ < 4) return to_font_text(kHintTouch[language_]);
@@ -240,11 +255,11 @@ void ControlsScreen::set_note(Note n, Control other, const Options* o) {
       if (o)
         for (const std::uint32_t b : o->controls.get(device_, context_, other))
           names += (names.empty() ? "" : ", ") + button_name(device_, b);
-      note_text_ = format(kSwapped[l], label(other), names);
+      note_text_ = fill_note(kSwapped[l], label(other), names);
       break;
     }
-    case Note::Taken: note_text_ = format(kTaken[l], label(other)); break;
-    case Note::Refused: note_text_ = format(kRefused[l], label(other)); break;
+    case Note::Taken: note_text_ = fill_note(kTaken[l], label(other)); break;
+    case Note::Refused: note_text_ = fill_note(kRefused[l], label(other)); break;
     case Note::Full: note_text_ = kFull[l]; break;
     case Note::Reset: note_text_ = kResetDone[l]; break;
     case Note::NothingPressed: note_text_ = kNothing[l]; break;
@@ -280,6 +295,22 @@ ControlsScreen::Result ControlsScreen::tick(const SettingsPanel::Input& in, doub
       return Result::Moved;
     }
     return Result::None;
+  }
+  if (asking_) {  // "Reset controls to default?"
+    if (in.up || in.down || in.left || in.right) {
+      ask_cursor_ = 1 - ask_cursor_;
+      return Result::Moved;
+    }
+    if (in.cancel || (in.confirm && ask_cursor_ == 1)) {
+      asking_ = false;
+      return Result::Moved;
+    }
+    if (!in.confirm) return Result::None;
+    asking_ = false;
+    if (level_ == Level::Touch) o.touch_buttons = kTouchDefault;
+    else o.controls.reset(device_);
+    set_note(Note::Reset);
+    return Result::Changed;
   }
   const int n = row_count();
   // Up and down, repeating while held.
@@ -325,16 +356,15 @@ ControlsScreen::Result ControlsScreen::tick(const SettingsPanel::Input& in, doub
         enter(Level::Controls);
         return Result::Moved;
       }
-      o.controls.reset(device_);  // Reset to defaults
-      set_note(Note::Reset);
-      return Result::Changed;
+      asking_ = true, ask_cursor_ = 1;  // Reset to defaults: asks first
+      return Result::Moved;
     case Level::Touch: {
       if (cursor_ == 4) {  // Reset to defaults
         if (!in.confirm) return Result::None;
-        o.touch_buttons = kTouchDefault;
-        set_note(Note::Reset);
-        return Result::Changed;
+        asking_ = true, ask_cursor_ = 1;  // asks first
+        return Result::Moved;
       }
+      if (cursor_ > 3) return Result::None;  // (Back)
       const int d = in.right || in.confirm ? 1 : in.left ? -1 : 0;
       if (!d) return Result::None;
       int place = 0;
@@ -344,6 +374,7 @@ ControlsScreen::Result ControlsScreen::tick(const SettingsPanel::Input& in, doub
       return Result::Changed;
     }
     case Level::Controls: {
+      if (cursor_ >= int(controls_in(context_).size())) return Result::None;  // (Back)
       const Control k = controls_in(context_)[std::size_t(cursor_)];
       if (in.confirm || in.right) {
         adding_ = in.right && !in.confirm;
@@ -400,9 +431,10 @@ std::vector<SceneLine> ControlsScreen::lines(SettingsPanel& panel, const Options
   constexpr float kLeft = -2800.0f, kRight = 2800.0f, kTop = -1450.0f, kStep = 190.0f, kScale = 0.85f;
   put(title(), 0, -1900.0f, 1.3f, 255, true, false);
   const std::vector<Row> list = rows(o);
-  const int first = std::clamp(first_, 0, std::max(0, int(list.size()) - kRowsShown));
+  const int at = asking_ ? ask_cursor_ : cursor_;
+  const int first = asking_ ? 0 : std::clamp(first_, 0, std::max(0, int(list.size()) - kRowsShown));
   for (int i = first; i < int(list.size()) && i < first + kRowsShown; ++i) {
-    const std::uint8_t shade = i == cursor_ ? 255 : 110;
+    const std::uint8_t shade = std::uint8_t(i == at ? 255 : 110);
     const float y = kTop + kStep * float(i - first);
     const Row& row = list[std::size_t(i)];
     put(row.label, kLeft, y, kScale, shade, false, false);
@@ -410,7 +442,7 @@ std::vector<SceneLine> ControlsScreen::lines(SettingsPanel& panel, const Options
     const float room = kRight - kLeft - panel.text_width(row.label, kScale) - 150.0f;
     const float wide = panel.text_width(row.value, kScale);
     put(row.value, kRight, y, wide > room ? std::max(0.4f, kScale * room / wide) : kScale, shade, false, true);
-    if (i == cursor_) {  // our chevron, as the settings have it
+    if (i == at) {  // our chevron, as the settings have it
       SceneLine a, b;
       a.a = {kLeft - 170.0f, y - 50.0f, 0}, a.b = {kLeft - 90.0f, y, 0};
       b.a = a.b, b.b = {kLeft - 170.0f, y + 50.0f, 0};

@@ -7,8 +7,8 @@
 // from kVrControllerId, each input as its own number (vib/controls.h, vr_button); the
 // game maps them through the player's controls (Settings > Controls; ours: the owner's
 // layout of session 5). The sticks are read by the game (controller_sticks: in play
-// left x the view angle, right y zoom or circle size, right x flicked the scroll
-// speed); in the menus (set_input_mode) the left stick moves the cursor.
+// left x the view angle, right y zoom or circle size; the scroll speed is on buttons the
+// player sets in Controls); in the menus (set_input_mode) the left stick moves the cursor.
 #include <memory>
 
 #include "line_renderer.h"

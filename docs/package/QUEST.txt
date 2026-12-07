@@ -45,7 +45,8 @@ PLAYING
 In the headset: Library, then "Unknown sources" in its list of filters, then Vib-Ribbon VR.
 - Touch controllers: Block LT, Loop RT, Pit left grip / X / Y, Wave right grip / A / B.
   The menu button opens the options menu (in a song it pauses). Left stick: go round
-  Vibri. Right stick: zoom; flicked sideways: scroll speed. Right stick click: recenter.
+  Vibri. Right stick: zoom. Right stick click: recenter. Scroll speed has no
+  button on Touch to start with: give it two in Options > Controls.
   In the menus the left stick moves, RT or A chooses, LT or B goes back.
 - Options > Controls: give any action any button, on the Touch controllers or a
   gamepad, in songs and in the menus. The layout above is the starting one.

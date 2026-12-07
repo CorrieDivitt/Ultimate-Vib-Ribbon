@@ -947,15 +947,15 @@ class XrDisplay::Impl {
     };
     left_ = stick(left_stick_);
     right_ = stick(right_stick_);
-    // In the menus the left stick is the d-pad, with a little hysteresis; in play it
-    // sends nothing (the game reads it for the view angle).
+    // In the menus the left stick pushed one way is an input of its own (11 up, 12 down,
+    // 13 left, 14 right: vib/controls.h, the menus' directions unless the player changes
+    // them), with a little hysteresis; in play it sends nothing (the game reads it for the
+    // view angle).
     const bool nav = mode_ == InputMode::Menus;
     const float values[4] = {left_.y, -left_.y, -left_.x, left_.x};
-    const SDL_GamepadButton dirs[4] = {SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT,
-                                       SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
     for (int i = 0; i < 4; ++i) {
       const bool down = nav && (stick_down_[i] ? values[i] > 0.4f : values[i] > 0.7f);
-      if (down != stick_down_[i]) push_button(dirs[i], down);
+      if (down != stick_down_[i]) push_button(int(buttons_.size()) + i, down);
       stick_down_[i] = down;
     }
   }

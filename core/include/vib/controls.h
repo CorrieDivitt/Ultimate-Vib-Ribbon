@@ -72,7 +72,9 @@ constexpr std::uint32_t kReturn = 0x0d, kEscape = 0x1b, kBackspace = 0x08, kTab 
 // A headset's controllers (Quest Touch): the inputs XrDisplay reads, by number.
 namespace vr_button {
 constexpr std::uint32_t kLeftTrigger = 0, kRightTrigger = 1, kLeftGrip = 2, kRightGrip = 3, kX = 4, kY = 5, kA = 6, kB = 7,
-                        kMenu = 8, kLeftStick = 9, kRightStick = 10, kCount = 11;
+                        kMenu = 8, kLeftStick = 9, kRightStick = 10,
+                        // The left stick pushed up, down, left, right (sent in the menus only).
+                        kStickUp = 11, kStickDown = 12, kStickLeft = 13, kStickRight = 14, kCount = 15;
 }  // namespace vr_button
 
 // What the game's own code reacts to for a control in a context: a gamepad button

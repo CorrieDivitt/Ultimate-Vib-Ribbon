@@ -43,6 +43,7 @@ TEST(default_controls_are_the_games_own) {
   CHECK(b.find(Device::Keyboard, Context::Menus, key::kSpace) == Control::Confirm);
   CHECK(b.find(Device::VrControllers, Context::Play, vr_button::kX) == Control::Pit);
   CHECK(b.find(Device::VrControllers, Context::Menus, vr_button::kLeftTrigger) == Control::Back);
+  CHECK(b.find(Device::VrControllers, Context::Menus, vr_button::kStickDown) == Control::Down);  // (the left stick)
   // Each control's own canonical form is what the defaults send (so nothing changes for
   // a player who never opens Controls).
   CHECK(canonical(Context::Play, Control::Block).pad == int(pad::kLeftShoulder));
@@ -157,10 +158,24 @@ TEST(controls_screen_sets_a_button_by_waiting_for_it) {
   CHECK(s.tick(confirm, 0.1, o) == ControlsScreen::Result::Waiting);
   for (int i = 0; i < 60 && s.waiting(); ++i) s.tick({}, 0.1, o);
   CHECK(!s.waiting());
+  // Resting on the list's Back row (the last), as the game ticks it every frame.
+  SettingsPanel::Input up;
+  up.up = true;
+  s.tick(up, 0.1, o);  // (wraps to Back)
+  for (int i = 0; i < 5; ++i) CHECK(s.tick({}, 0.1, o) == ControlsScreen::Result::None);
+  SettingsPanel::Input down1;
+  down1.down = true;
+  s.tick(down1, 0.1, o);  // (back to Block)
   // Back up, reset this controller.
   CHECK(s.tick(cancel, 0.1, o) == ControlsScreen::Result::Moved);
   s.tick(down, 0.1, o), s.tick(down, 0.1, o);
-  CHECK(s.tick(confirm, 0.1, o) == ControlsScreen::Result::Changed);  // Reset to defaults
+  CHECK(s.tick(confirm, 0.1, o) == ControlsScreen::Result::Moved);  // Reset to defaults: asks first
+  CHECK(s.rows(o).size() == 2 && s.title().find('?') != std::string::npos);
+  CHECK(s.tick(confirm, 0.1, o) == ControlsScreen::Result::Moved);  // (on Cancel: nothing reset)
+  CHECK(!(o.controls == ControlBindings::defaults()));
+  s.tick(confirm, 0.1, o);                                           // asks again
+  CHECK(s.tick(up, 0.1, o) == ControlsScreen::Result::Moved);        // Confirm
+  CHECK(s.tick(confirm, 0.1, o) == ControlsScreen::Result::Changed);
   CHECK(o.controls == ControlBindings::defaults());
   CHECK(s.tick(cancel, 0.1, o) == ControlsScreen::Result::Moved);
   CHECK(s.tick(cancel, 0.1, o) == ControlsScreen::Result::Close);

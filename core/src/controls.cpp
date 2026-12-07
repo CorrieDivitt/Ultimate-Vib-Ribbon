@@ -144,6 +144,10 @@ ControlBindings::ControlBindings() {
   set(V, Pl, K::Pause, {v::kMenu});
   set(V, Pl, K::Overlay, {v::kLeftStick});
   set(V, Pl, K::Recenter, {v::kRightStick});
+  set(V, M, K::Up, {v::kStickUp});
+  set(V, M, K::Down, {v::kStickDown});
+  set(V, M, K::Left, {v::kStickLeft});
+  set(V, M, K::Right, {v::kStickRight});
   set(V, M, K::Confirm, {v::kRightTrigger, v::kA});
   set(V, M, K::Back, {v::kLeftTrigger, v::kB});
   set(V, M, K::Options, {v::kMenu});

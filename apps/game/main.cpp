@@ -520,7 +520,6 @@ struct Session {
   int course_songs = 1;
   bool course_clean = false;
   bool zooming = false, turning = false;                  // the sticks are moving the view (headset)
-  bool stick_flicked = false;
   // The last frame's layers, kept in a headset so slow work (preparing a song) can go on
   // a worker thread while that frame is drawn again at the headset's rate (with_frames).
   std::vector<std::vector<vibr::LineInstance>> held_lines;
@@ -1532,12 +1531,7 @@ void held_directions(Session& s, SettingsPanel::Input& in) {
   in.held_up = control_held(s, vib::Control::Up);
   in.held_down = control_held(s, vib::Control::Down);
   in.held_left = control_held(s, vib::Control::Left);
-  in.held_right = control_held(s, vib::Control::Right);
-  const vibr::Display::ControllerSticks c = s.renderer.controller_sticks();  // (Touch: the left stick in the menus)
-  in.held_up = in.held_up || c.held[0];
-  in.held_down = in.held_down || c.held[1];
-  in.held_left = in.held_left || c.held[2];
-  in.held_right = in.held_right || c.held[3];
+  in.held_right = control_held(s, vib::Control::Right);  // (Touch's left stick too: its directions are inputs)
 }
 
 // The panel's clicks: a quiet one for a move, the full one for a change.
@@ -2509,15 +2503,6 @@ Result play_song(Session& s, int song, int track_index, int& points, std::uint32
     const std::uint64_t now_ns = SDL_GetTicksNS();
     const double dt = double(now_ns - last_ns) * 1e-9;
     zoom_or_circle_with_stick(s, dt, play_zoom(s));
-    if (s.opt.headset && !s.demo) {  // Touch: the right stick flicked right or left, the scroll speed (as a gamepad's R2 and L2)
-      const vibr::Display::ControllerSticks c = s.renderer.controller_sticks();
-      if (!s.stick_flicked && std::abs(c.right_x) > 0.7f && std::abs(c.right_x) > 2.0f * std::abs(c.right_y)) {
-        s.stick_flicked = true;
-        scroll_changed(c.right_x > 0 ? 1 : -1);
-      } else if (std::abs(c.right_x) < 0.4f) {
-        s.stick_flicked = false;
-      }
-    }
     // Touch buttons: play's in play, the menus' in the pause.
     s.renderer.set_input_mode(paused || celebrating ? vibr::Display::InputMode::Menus : vibr::Display::InputMode::Play);
     s.touch.set_mode(paused || celebrating ? TouchControls::Mode::Menus : TouchControls::Mode::Play);  // (phones' buttons)

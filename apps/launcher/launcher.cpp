@@ -519,7 +519,7 @@ struct Launcher {
     heading("In a headset (Touch controllers)");
     if (table("touch", "Playing", "Menus")) {
       control_row("Buttons", "Block LT, Loop RT, Pit left grip / X / Y, Wave right grip / A / B", "RT or A chooses, LT or B goes back");
-      control_row("Sticks", "Left: go round Vibri. Right: zoom; sideways: scroll speed", "Left stick moves");
+      control_row("Sticks", "Left: go round Vibri. Right: zoom (scroll speed: set buttons in Options > Controls)", "Left stick moves");
       control_row("Menu button", "Options", "Options");
       control_row("Right stick click", "Recenter the view", "Recenter the view");
       ImGui::EndTable();

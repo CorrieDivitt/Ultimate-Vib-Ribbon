@@ -8,6 +8,7 @@
 // waits for a button, which becomes its only one (swapped with a control that had it as
 // its only one); right waits for a button to add; left takes its last one away. A wait
 // ends after a few seconds with nothing pressed. Back (or a list's Back row) goes up.
+// Reset to defaults asks first ("Reset controls to default?": Confirm or Cancel).
 //
 // Platform-free: the app feeds it the menus' input and, while it waits, the next button
 // pressed on the controller being set (with the raw button number, vib/controls.h),
@@ -85,6 +86,10 @@ class ControlsScreen {
   std::vector<int> cursors_;  // the cursor in each list above
   double wait_ = 0;           // seconds left waiting for a button (0: not waiting)
   bool adding_ = false;       // the wait adds a button (otherwise it sets the only one)
+  // "Reset controls to default?" with Confirm and Cancel (owner, session 7), the cursor
+  // starting on Cancel.
+  bool asking_ = false;
+  int ask_cursor_ = 1;
   Note note_ = Note::None;
   std::string note_text_;
   double note_left_ = 0;
