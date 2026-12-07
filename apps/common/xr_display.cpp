@@ -314,13 +314,10 @@ class XrDisplay::Impl {
     std::vector<VkImageView> views;
     std::vector<VkFramebuffer> framebuffers;
   };
-  // A controller input and the gamepad button it stands for in play and in the menus
-  // (INVALID: none). `sent`: the button its press sent, released with it.
+  // A controller input (its number is its place in buttons_: vib/controls.h, vr_button).
   struct Button {
     XrAction action = XR_NULL_HANDLE;
-    SDL_GamepadButton play, menus;
     bool down = false;
-    SDL_GamepadButton sent = SDL_GAMEPAD_BUTTON_INVALID;
   };
 
   void xr_check(XrResult r, const char* what) {
@@ -841,23 +838,23 @@ class XrDisplay::Impl {
       xr_check(xrCreateAction(actions_, &info, &a), name);
       return a;
     };
-    using P = SDL_GamepadButton;
-    const P none = SDL_GAMEPAD_BUTTON_INVALID;
-    auto button = [&](const char* name, const char* label, P play, P menus) {
-      return Button{action(name, label, XR_ACTION_TYPE_BOOLEAN_INPUT), play, menus};
-    };
+    // Each input is sent as itself (kVrControllerId, its number); the game maps it
+    // through the player's controls (Settings > Controls; ours: the owner's layout of
+    // session 5, triggers block and loop, X / Y / left grip pit, A / B / right grip wave,
+    // in the menus right trigger or A confirm, left trigger or B back).
+    auto button = [&](const char* name, const char* label) { return Button{action(name, label, XR_ACTION_TYPE_BOOLEAN_INPUT)}; };
     buttons_ = {
-        button("left_trigger", "Block / back", SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_EAST),       // 0
-        button("right_trigger", "Loop / confirm", SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_SOUTH),  // 1
-        button("left_grip", "Pit (left grip)", SDL_GAMEPAD_BUTTON_DPAD_DOWN, none),                                         // 2
-        button("right_grip", "Wave (right grip)", SDL_GAMEPAD_BUTTON_SOUTH, none),                                           // 3
-        button("x", "Pit (X)", SDL_GAMEPAD_BUTTON_DPAD_DOWN, none),                                                 // 4
-        button("y", "Pit (Y)", SDL_GAMEPAD_BUTTON_DPAD_UP, none),                                                   // 5
-        button("a", "Wave / confirm (A)", SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_SOUTH),                      // 6
-        button("b", "Wave / back (B)", SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_EAST),                          // 7
-        button("menu", "Start", SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_START),                            // 8
-        button("left_stick_click", "Performance overlay", SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_LEFT_STICK),  // 9
-        button("right_stick_click", "Recenter", SDL_GAMEPAD_BUTTON_RIGHT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK),          // 10
+        button("left_trigger", "Left trigger"),        // 0
+        button("right_trigger", "Right trigger"),      // 1
+        button("left_grip", "Left grip"),              // 2
+        button("right_grip", "Right grip"),            // 3
+        button("x", "X"),                              // 4
+        button("y", "Y"),                              // 5
+        button("a", "A"),                              // 6
+        button("b", "B"),                              // 7
+        button("menu", "Menu"),                        // 8
+        button("left_stick_click", "Left stick click"),    // 9
+        button("right_stick_click", "Right stick click"),  // 10
     };
     haptic_left_ = action("haptic_left", "Left buzz", XR_ACTION_TYPE_VIBRATION_OUTPUT);
     haptic_right_ = action("haptic_right", "Right buzz", XR_ACTION_TYPE_VIBRATION_OUTPUT);
@@ -904,11 +901,11 @@ class XrDisplay::Impl {
   }
 
   // `at_ns`: when it happened on SDL's clock (0: now).
-  static void push_button(SDL_GamepadButton b, bool down, std::uint64_t at_ns = 0) {
+  static void push_button(int input, bool down, std::uint64_t at_ns = 0) {
     SDL_Event e{};
     e.type = down ? SDL_EVENT_GAMEPAD_BUTTON_DOWN : SDL_EVENT_GAMEPAD_BUTTON_UP;
-    e.gbutton.which = 0;
-    e.gbutton.button = Uint8(b);
+    e.gbutton.which = kVrControllerId;
+    e.gbutton.button = Uint8(input);
     e.gbutton.down = down;
     e.gbutton.timestamp = at_ns ? at_ns : SDL_GetTicksNS();
     SDL_PushEvent(&e);
@@ -931,19 +928,14 @@ class XrDisplay::Impl {
       const XrTime ago = xr_now - changed;
       return ago >= 0 && ago < 100'000'000 && std::uint64_t(ago) < sdl_now ? sdl_now - std::uint64_t(ago) : sdl_now;
     };
-    for (Button& b : buttons_) {
+    for (std::size_t i = 0; i < buttons_.size(); ++i) {
+      Button& b = buttons_[i];
       XrActionStateGetInfo gi{XR_TYPE_ACTION_STATE_GET_INFO};
       gi.action = b.action;
       XrActionStateBoolean st{XR_TYPE_ACTION_STATE_BOOLEAN};
       if (XR_FAILED(xrGetActionStateBoolean(session_, &gi, &st))) continue;
       const bool down = st.isActive && st.currentState;
-      if (down && !b.down) {  // pressed: the button it stands for in this mode
-        b.sent = mode_ == InputMode::Play ? b.play : b.menus;
-        if (b.sent != SDL_GAMEPAD_BUTTON_INVALID) push_button(b.sent, true, when(st.lastChangeTime));
-      } else if (!down && b.down) {  // let go: release what its press sent (even if the mode changed since)
-        if (b.sent != SDL_GAMEPAD_BUTTON_INVALID) push_button(b.sent, false, when(st.lastChangeTime));
-        b.sent = SDL_GAMEPAD_BUTTON_INVALID;
-      }
+      if (down != b.down) push_button(int(i), down, when(st.lastChangeTime));  // (the game maps it: Settings > Controls)
       b.down = down;
     }
     auto stick = [&](XrAction a) {

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <string>
 
+#include "vib/controls.h"
 #include "vib/gameplay.h"
 
 namespace vib {
@@ -122,6 +123,11 @@ struct Options {
   // Ours (task 4.20, phones and tablets): the touch buttons drawn as the obstacles' shapes
   // (0) or as the original's PlayStation buttons, L1, Down, R1 and X (1).
   int touch_style = 0;
+  // Ours (Settings > Controls): which button does what, per kind of controller, in play
+  // and in the menus (vib/controls.h); and which of the phone's four touch buttons does
+  // block, pit, loop and wave.
+  ControlBindings controls;
+  TouchAssignment touch_buttons = kTouchDefault;
   bool launcher_close = true;
   float music_volume = 1.0f, effects_volume = 1.0f;
 };

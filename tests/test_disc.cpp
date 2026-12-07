@@ -20,6 +20,7 @@
 #include "vib/title.h"
 #include "vib/title_intro.h"
 #include "vib/kiosk_movie.h"
+#include "vib/controls_screen.h"
 #include "vib/settings_panel.h"
 #include "vib/perf_overlay.h"
 #include "vib/file_picker.h"
@@ -1599,5 +1600,60 @@ TEST(disc_sces02873_vibri_outside_play_takes_her_colour) {
       count(k.layers(), tagged, other);
     }
     CHECK(tagged > 0 && other > 0);
+  }
+}
+
+// Settings > Controls (session 7): every list of every language draws in the line font,
+// within the picture, and the long button lists fit beside their labels.
+TEST(disc_sces02873_controls_screen_draws_every_list) {
+  const std::string cue = test_cue();
+  if (cue.empty()) SKIP("set VIB_TEST_CUE to your SCES-02873 .cue to run");
+  DiscImage disc = DiscImage::open(path_from_utf8(cue));
+  Iso9660 iso(disc);
+  const GameText words = GameText::from_exe(iso.read("MAIN_G.EXE"));
+  SettingsPanel::Input confirm, cancel, down;
+  confirm.confirm = true, cancel.cancel = true, down.down = true;
+  for (int language = 0; language < 5; ++language) {
+    const Pak game(iso.read("GAME/" + language_prefix(language) + "FILES.PAK"));
+    SettingsPanel p(game, language, &words);
+    CHECK(p.label(SettingsPanel::Item::Controls).find('?') == std::string::npos);
+    Options o;
+    // The longest lists: every gamepad control with four d-pad buttons.
+    for (const Control k : {Control::Pit, Control::Up}) {
+      const Context c = k == Control::Pit ? Context::Play : Context::Menus;
+      for (const std::uint32_t b : {pad::kDpadDown, pad::kDpadUp, pad::kDpadLeft, pad::kDpadRight}) o.controls.add(Device::Gamepad, c, k, b);
+    }
+    ControlsScreen s(language, {Device::VrControllers, Device::Gamepad, Device::Keyboard}, true);
+    auto check_drawn = [&]() {
+      const std::vector<SceneLine> lines = s.lines(p, o, 7);
+      CHECK(!lines.empty());
+      for (const SceneLine& l : lines)
+        for (const Vec3f& v : {l.a, l.b}) CHECK(std::abs(v.x) < 3080.0f && std::abs(v.y) < 2310.0f);  // (inside a 4:3 picture)
+      for (const auto& r : s.rows(o)) CHECK(r.label.find('?') == std::string::npos && r.value.find('?') == std::string::npos);
+    };
+    check_drawn();                               // the controllers
+    for (int d = 0; d < 4; ++d) {                // each: touch screen, VR controllers, gamepad, keyboard
+      for (int i = 0; i < d; ++i) s.tick(down, 0.1, o);
+      s.tick(confirm, 0.1, o);
+      check_drawn();
+      if (d > 0)
+        for (int c = 0; c < 2; ++c) {            // its two lists
+          if (c == 1) s.tick(down, 0.1, o);
+          s.tick(confirm, 0.1, o);
+          check_drawn();
+          for (int r = 0; r < 20; ++r) s.tick(down, 0.1, o), check_drawn();  // (scrolled to every row)
+          s.tick(confirm, 0.1, o);              // wait for a button: the prompt
+          check_drawn();
+          s.stop_waiting();
+          s.tick(cancel, 0.1, o);
+        }
+      s.tick(cancel, 0.1, o);
+      for (int i = 0; i < 10; ++i) s.tick(SettingsPanel::Input{}, 0.1, o);  // (up again: the cursor where it was)
+      while (s.cursor() > 0) {
+        SettingsPanel::Input up;
+        up.up = true;
+        s.tick(up, 0.1, o);
+      }
+    }
   }
 }

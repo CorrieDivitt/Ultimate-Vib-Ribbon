@@ -473,6 +473,10 @@ struct Launcher {
   void controls_tab() {
     callout("The options menu", "Start on a gamepad, P or Tab on the keyboard, on every screen. Most settings live there; in a song it pauses.");
     ImGui::Dummy(ImVec2(0, 6 * dpi()));
+    callout("Your own controls",
+            "Options > Controls lets you give any action any button: gamepad, keyboard and VR controllers, in songs and in "
+            "the menus. The tables below are the starting layout.");
+    ImGui::Dummy(ImVec2(0, 6 * dpi()));
     callout("Move the camera",
             "Set Options > Visual > Camera to Beside Vibri. Then the right stick zooms and the left stick goes round Vibri "
             "(mouse: the wheel and a right-button drag; keyboard: Ctrl and the arrows). The right stick click puts it back.");

@@ -3,15 +3,12 @@
 //
 // Every layer the game draws is seen from where its own camera stands, placed at
 // the headset's starting position and scaled to metres, so the player looks
-// around each scene in stereo. Controller buttons arrive as gamepad button events
-// (SDL), which the game already understands, mapped by the mode the game is in
-// (set_input_mode; owner's layout, session 5):
-//   play:  left trigger block, right trigger loop, X / Y / left grip pit,
-//          A / B / right grip wave, menu button start (pause), stick clicks L3 / R3;
-//          the sticks are read by the game (left x: view angle, right y: zoom or
-//          circle size, right x flicked: scroll speed).
-//   menus: left stick the d-pad, A or right trigger confirm, B or left trigger back,
-//          menu button start (settings), stick clicks L3 / R3; right stick y zooms.
+// around each scene in stereo. Controller buttons arrive as SDL gamepad button events
+// from kVrControllerId, each input as its own number (vib/controls.h, vr_button); the
+// game maps them through the player's controls (Settings > Controls; ours: the owner's
+// layout of session 5). The sticks are read by the game (controller_sticks: in play
+// left x the view angle, right y zoom or circle size, right x flicked the scroll
+// speed); in the menus (set_input_mode) the left stick moves the cursor.
 #include <memory>
 
 #include "line_renderer.h"

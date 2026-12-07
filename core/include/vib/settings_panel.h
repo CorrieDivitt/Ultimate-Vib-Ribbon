@@ -87,12 +87,13 @@ class SettingsPanel {
     ChangeDisc,       // an action: pick another disc image (the game starts again with it)
     Difficulty,       // difficulty: easier, the original's, harder courses (from the next song)
     TouchButtons,     // touch_style: the touch buttons as obstacle shapes or PlayStation buttons (phones)
+    Controls,         // an action: the player's own controls (vib/controls_screen.h)
   };
   // A display mode the monitor offers, for the Resolution item.
   struct DisplayMode {
     int w = 0, h = 0, hz = 0;
   };
-  enum class Action { None, Moved, Changed, Close, Recentre, QuitSong, LeaveTop, Calibrate, CalibratePicture, ChangeDisc };
+  enum class Action { None, Moved, Changed, Close, Recentre, QuitSong, LeaveTop, Calibrate, CalibratePicture, ChangeDisc, Controls };
 
   struct Input {
     bool up = false, down = false, left = false, right = false, confirm = false, cancel = false;

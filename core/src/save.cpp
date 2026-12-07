@@ -173,6 +173,10 @@ std::string SaveData::to_text() const {
   out << "launcher_vr " << (options.launcher_vr ? 1 : 0) << '\n';
   out << "difficulty " << options.difficulty << '\n';
   out << "touch_style " << options.touch_style << '\n';
+  if (options.touch_buttons != kTouchDefault)
+    out << "touch_buttons " << int(options.touch_buttons[0]) << ' ' << int(options.touch_buttons[1]) << ' '
+        << int(options.touch_buttons[2]) << ' ' << int(options.touch_buttons[3]) << '\n';
+  for (const std::string& l : options.controls.to_lines()) out << l << '\n';  // (only those that differ from ours)
   out << "launcher_close " << (options.launcher_close ? 1 : 0) << '\n';
   std::snprintf(buf, sizeof buf, "%.2f", double(options.music_volume));
   out << "music_volume " << buf << '\n';
@@ -204,6 +208,24 @@ SaveData SaveData::from_text(const std::string& text) {
       int c = 0;
       for (std::size_t k = 0; k < std::size_t(kColourSlotCount) && fields >> c; ++k)
         d.options.colours[k] = std::uint8_t(std::clamp(c, 0, 8));
+      continue;
+    }
+    if (key == "controls") {  // controls <device> <context> <control> <buttons...>
+      std::string rest;
+      std::getline(fields, rest);
+      d.options.controls.from_line(rest);
+      continue;
+    }
+    if (key == "touch_buttons") {  // which action each of the four places does: each once
+      int t[4] = {-1, -1, -1, -1};
+      fields >> t[0] >> t[1] >> t[2] >> t[3];
+      bool seen[4] = {};
+      bool ok = true;
+      for (const int v : t) {
+        if (v < 0 || v > 3 || seen[v]) ok = false;
+        else seen[v] = true;
+      }
+      if (ok) d.options.touch_buttons = {std::uint8_t(t[0]), std::uint8_t(t[1]), std::uint8_t(t[2]), std::uint8_t(t[3])};
       continue;
     }
     if (key == "fullscreen_mode") {  // width, height, refresh rate (0 0 0: the desktop's)

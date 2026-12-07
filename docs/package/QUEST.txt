@@ -47,6 +47,8 @@ In the headset: Library, then "Unknown sources" in its list of filters, then Vib
   The menu button opens the options menu (in a song it pauses). Left stick: go round
   Vibri. Right stick: zoom; flicked sideways: scroll speed. Right stick click: recenter.
   In the menus the left stick moves, RT or A chooses, LT or B goes back.
+- Options > Controls: give any action any button, on the Touch controllers or a
+  gamepad, in songs and in the menus. The layout above is the starting one.
 - Exit is on the title's menu (B jumps to it).
 - An Xbox or other Bluetooth gamepad paired with the headset works too.
 

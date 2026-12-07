@@ -14,6 +14,7 @@
 // pinch to zoom. In the menus: a tap chooses (where it was tapped, for our settings'
 // rows), a swipe moves the cursor, and the back button at the top left goes back.
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <vector>
@@ -35,6 +36,11 @@ class TouchControls {
   void layout(float aspect);
   float aspect() const { return aspect_; }
   const Place& place(Button b) const { return places_[b]; }
+  // The player's own layout (Settings > Controls): the action (kBlock to kWave) each of
+  // the four places (kBlock's place to kWave's) does, each once; ours is {0, 1, 2, 3}.
+  void set_assignment(const std::array<std::uint8_t, 4>& actions);
+  // The action a place does: itself for the options and back buttons.
+  Button action_at(Button place) const { return place < 4 ? Button(assign_[place]) : place; }
   void set_mode(Mode m);
   Mode mode() const { return mode_; }
   // Whether a button is drawn and can be pressed in the mode now.
@@ -57,7 +63,7 @@ class TouchControls {
   Result up(std::int64_t finger, float x, float y, double seconds);
   void clear();  // every finger let go (the app went to the background)
 
-  // A button's drawing at its place: the obstacle's shape or the PlayStation button's
+  // A button's drawing at its place (the shape of the action it does there): the obstacle's shape or the PlayStation button's
   // mark (a ring with a cross for X, a ring with an arrow for Down; L1 and R1 are a ring
   // only: their letters are text, label() gives them). Lines in picture units scaled by
   // `unit` (the camera's half height), at depth `z`; grey `shade` 0-255.
@@ -78,6 +84,7 @@ class TouchControls {
   Mode mode_ = Mode::Menus;
   std::map<std::int64_t, Finger> fingers_;
   float last_spread_ = 0;
+  std::array<std::uint8_t, 4> assign_ = {0, 1, 2, 3};
 };
 
 }  // namespace vib

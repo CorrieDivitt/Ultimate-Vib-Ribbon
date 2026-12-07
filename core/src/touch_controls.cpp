@@ -26,6 +26,15 @@ void TouchControls::layout(float aspect) {
   places_[kBack] = {-a + 0.16f, -0.84f, 0.11f};
 }
 
+void TouchControls::set_assignment(const std::array<std::uint8_t, 4>& actions) {
+  bool seen[4] = {};
+  for (const std::uint8_t a : actions) {
+    if (a > 3 || seen[a]) return;  // (each action once, or ours stays)
+    seen[a] = true;
+  }
+  assign_ = actions;
+}
+
 void TouchControls::set_mode(Mode m) {
   if (m == mode_) return;
   mode_ = m;
@@ -66,9 +75,10 @@ TouchControls::Result TouchControls::down(std::int64_t finger, float x, float y,
   Result r;
   Finger f;
   f.x0 = f.x = x, f.y0 = f.y = y, f.t0 = seconds;
-  const int b = hit(x, y);
+  int b = hit(x, y);
   if (b >= 0) {
     f.button = Button(b);
+    b = action_at(Button(b));  // (the player's own layout)
     if (b == kBlock) r.presses = kPressBlock;
     if (b == kPit) r.presses = kPressPit;
     if (b == kLoop) r.presses = kPressLoop;
@@ -159,6 +169,7 @@ std::vector<SceneLine> TouchControls::button_lines(Button b, Style style, float 
     return out;
   }
   ring(1.0f, 32);
+  b = action_at(b);  // (drawn as the action it does here)
   if (style == Style::PlayStation) {
     if (b == kWave) line(-0.42f, -0.42f, 0.42f, 0.42f), line(-0.42f, 0.42f, 0.42f, -0.42f);  // X (the cross)
     if (b == kPit) {  // Down: an arrow

@@ -32,6 +32,7 @@ Nothing of the game is in this repository or in the downloads: no code, pictures
 ## Playing
 
 - **Options menu on every screen:** Start on a gamepad, P or Tab on the keyboard, the menu button on Touch controllers, or the on-screen button on a phone. In a song it pauses. Every setting shows the original game's value in brackets, so the original is always one glance away.
+- **Your own controls** (Options > Controls): give any action any button, separately for the gamepad, the keyboard and VR controllers, in songs and in the menus; on a phone, move each action to another of the four touch buttons. Setting a button another action had as its only one swaps them, so nothing is ever left without a button.
 - **Exit** is on the title menu (B jumps to it).
 - **Your own music** becomes courses, as the original does with audio CDs: pick tracks, play all of them, or in order; speed courses too.
 

@@ -89,6 +89,11 @@ struct FrameTiming {
   double submit_ms = 0;    // the rest of draw(): copying the lines, recording, submitting, presenting
 };
 
+// A headset's own controllers (XrDisplay) send each input as a gamepad button event
+// from this gamepad id, its button the input's number (vib/controls.h, vr_button): the
+// game maps it through the player's controls before anything else sees it.
+constexpr SDL_JoystickID kVrControllerId = 0x7FFFFF01u;
+
 // Where the game's lines are shown: a window on the monitor, or a headset.
 class Display {
  public:
@@ -109,8 +114,8 @@ class Display {
   // for one (0: the highest up to 120 Hz). Takes effect a frame or so later.
   virtual std::vector<float> refresh_rates() const { return {}; }
   virtual void set_refresh_rate(float) {}
-  // A headset's own controllers (Quest Touch) send different gamepad buttons in play
-  // and in the menus (session 5, owner): the game says which it is in, every frame.
+  // Whether the game is in play or in the menus, every frame: a headset's controllers'
+  // left stick moves the menus' cursor (in play the game reads it for the view).
   enum class InputMode { Menus, Play };
   virtual void set_input_mode(InputMode) {}
   // The headset controllers' sticks, -1 to 1 (up and right positive). In the menus the

@@ -19,6 +19,7 @@
 // goes back to the menus.
 //           [--offset ms] [--sfx 0-1] [--music 0-1] [--width x]
 //
+// The starting layout (Options > Controls gives any action any button):
 //   Block  (L1/L2)             Left arrow, A          gamepad: left shoulder
 //   Pit    (Up/Down)           Up or Down arrow, W, S gamepad: d-pad up or down
 //   Loop   (R1/R2)             Right arrow, D         gamepad: right shoulder
@@ -62,6 +63,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #ifdef __ANDROID__
@@ -76,6 +78,8 @@
 #ifdef VIB_VR
 #include "xr_display.h"
 #endif
+#include "vib/controls.h"
+#include "vib/controls_screen.h"
 #include "vib/course_gen.h"
 #include "vib/course_script.h"
 #include "vib/disc_image.h"
@@ -556,6 +560,17 @@ struct Session {
   TouchControls touch;
   bool touch_on = false;
   std::vector<vibr::LineInstance> touch_lines;
+  // The player's own controls (Settings > Controls, session 7): presses are taken as play's
+  // or the menus' (each loop says which, every frame); what each held button's press was
+  // sent on as, so its release goes the same way; each pad's triggers as pressed buttons.
+  vib::Context input_context = vib::Context::Menus;
+  struct Sent {
+    enum class Kind : std::uint8_t { AsIs, Pad, Trigger, Key } kind = Kind::AsIs;
+    std::uint32_t code = 0;  // the gamepad button, trigger axis or key it went on as
+    SDL_JoystickID which = 0;
+  };
+  std::map<std::tuple<int, SDL_JoystickID, std::uint32_t>, Sent> sent;  // (device, gamepad, button) held now
+  std::map<SDL_JoystickID, std::uint8_t> raw_triggers;                   // which triggers are past halfway, per pad
 };
 
 // In a headset the evolution meter (the dots around Vibri that show the run of hits)
@@ -963,6 +978,164 @@ bool window_key(Session& s, const SDL_Event& e) {
 // Events every loop handles the same way: F11 / Alt+Enter (monitor); the app coming back
 // from the background (phones: a new surface to draw on); a gamepad or key used (the
 // touch buttons hide until the screen is touched again). True when the event was taken.
+// ---------------------------------------------------------------- the player's controls
+//
+// Settings > Controls (session 7). Every gamepad button, trigger, key and headset
+// controller input is looked up in the player's controls for the context the game is
+// in (play or the menus) and passed on as the press the game's own code reacts to for
+// that control (vib::canonical), with its own timestamp, before any loop sees it. A
+// button bound to nothing does nothing where it would otherwise mean something; other
+// buttons and keys (F11, the camera's Ctrl+arrows, Android's back) pass as they are.
+
+static_assert(vib::pad::kSouth == SDL_GAMEPAD_BUTTON_SOUTH && vib::pad::kStart == SDL_GAMEPAD_BUTTON_START &&
+              vib::pad::kLeftShoulder == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER && vib::pad::kDpadRight == SDL_GAMEPAD_BUTTON_DPAD_RIGHT &&
+              vib::pad::kMisc1 == SDL_GAMEPAD_BUTTON_MISC1 && vib::pad::kButtonCount == SDL_GAMEPAD_BUTTON_COUNT);
+static_assert(vib::key::kLeft == SDLK_LEFT && vib::key::kReturn == SDLK_RETURN && vib::key::kF3 == SDLK_F3 &&
+              vib::key::kPageDown == SDLK_PAGEDOWN && vib::key::kEquals == SDLK_EQUALS && vib::key::kRightBracket == SDLK_RIGHTBRACKET &&
+              vib::key::kZ == SDLK_Z && vib::key::kHome == SDLK_HOME);
+
+// A press as it came from the controller (for Settings > Controls to wait for).
+struct RawPress {
+  bool valid = false;
+  vib::Device device = vib::Device::Gamepad;
+  std::uint32_t button = 0;
+  bool down = false;
+};
+
+// Rewrites `e` for the player's controls; false: drop it.
+bool remap_event(Session& s, SDL_Event& e, RawPress* raw) {
+  using vib::Device;
+  using Kind = Session::Sent::Kind;
+  Device device = Device::Gamepad;
+  std::uint32_t button = 0;
+  bool down = false;
+  SDL_JoystickID which = 0;
+  const Uint64 at = e.common.timestamp;
+  switch (e.type) {
+    case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP:
+      if (e.key.repeat) return false;  // (no loop uses a key's repeats: lists repeat while held)
+      // With Ctrl, Alt or the system key a press is not a control (the camera's Ctrl+arrows,
+      // Alt+Enter): as it is. Its release still finds what its press did.
+      if (e.key.down && (e.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI))) return true;
+      device = Device::Keyboard, button = e.key.key, down = e.key.down;
+      break;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP:
+      which = e.gbutton.which;
+      device = which == vibr::kVrControllerId ? Device::VrControllers : Device::Gamepad;
+      button = e.gbutton.button, down = e.gbutton.down;
+      break;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+      if (e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFT_TRIGGER && e.gaxis.axis != SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) return true;  // (sticks)
+      which = e.gaxis.which;
+      const std::uint8_t bit = e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? 1 : 2;
+      std::uint8_t& held = s.raw_triggers[which];
+      if (e.gaxis.value > 16000 && !(held & bit)) held = std::uint8_t(held | bit), down = true;  // (as trigger_edge: past halfway)
+      else if (e.gaxis.value < 8000 && (held & bit)) held = std::uint8_t(held & ~bit), down = false;
+      else return false;  // (no edge: nothing the game reads)
+      button = bit == 1 ? vib::pad::kLeftTrigger : vib::pad::kRightTrigger;
+      break;
+    }
+    case SDL_EVENT_GAMEPAD_REMOVED:  // (its held buttons are let go of nowhere)
+      for (auto it = s.sent.begin(); it != s.sent.end();)
+        it = std::get<1>(it->first) == e.gdevice.which ? s.sent.erase(it) : std::next(it);
+      s.raw_triggers.erase(e.gdevice.which);
+      return true;
+    default: return true;
+  }
+  if (raw) *raw = {true, device, button, down};
+  const auto id = std::make_tuple(int(device), which, button);
+  Session::Sent out;
+  if (down) {
+    const vib::Context ctx = s.input_context;
+    if (const auto k = s.save.options.controls.find(device, ctx, button)) {
+      const vib::Canonical c = vib::canonical(ctx, *k);
+      const bool as_key = c.key != 0 && (device == Device::Keyboard || c.pad < 0);
+      if (as_key) out.kind = Kind::Key, out.code = c.key;
+      else if (std::uint32_t(c.pad) == vib::pad::kLeftTrigger || std::uint32_t(c.pad) == vib::pad::kRightTrigger)
+        out.kind = Kind::Trigger, out.code = std::uint32_t(c.pad);
+      else out.kind = Kind::Pad, out.code = std::uint32_t(c.pad);
+    } else if (device == Device::VrControllers || vib::ControlBindings::is_canonical(device, ctx, button)) {
+      // Bound to nothing here: an inert button (it still counts as "a button" where any
+      // will do: ending the demo, the calibration's presses).
+      out.kind = device == Device::Keyboard ? Kind::Key : Kind::Pad;
+      out.code = device == Device::Keyboard ? std::uint32_t(SDLK_UNKNOWN) : vib::pad::kMisc1;
+    } else {
+      out.kind = Kind::AsIs;
+    }
+    out.which = device == Device::Keyboard ? 0 : which;
+    s.sent[id] = out;
+  } else {
+    const auto it = s.sent.find(id);
+    if (it == s.sent.end()) return false;  // (its press went nowhere)
+    out = it->second;
+    s.sent.erase(it);
+  }
+  if (out.kind == Kind::AsIs) return true;
+  SDL_Event n{};
+  n.common.timestamp = at;
+  switch (out.kind) {
+    case Kind::Pad:
+      n.type = down ? SDL_EVENT_GAMEPAD_BUTTON_DOWN : SDL_EVENT_GAMEPAD_BUTTON_UP;
+      n.gbutton.timestamp = at;
+      n.gbutton.which = out.which;
+      n.gbutton.button = Uint8(out.code);
+      n.gbutton.down = down;
+      break;
+    case Kind::Trigger:
+      n.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
+      n.gaxis.timestamp = at;
+      n.gaxis.which = out.which;
+      n.gaxis.axis = Uint8(out.code == vib::pad::kLeftTrigger ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+      n.gaxis.value = down ? Sint16(32767) : Sint16(0);
+      break;
+    case Kind::Key:
+      n.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+      n.key.timestamp = at;
+      n.key.windowID = s.window ? SDL_GetWindowID(s.window) : 0;
+      n.key.key = SDL_Keycode(out.code);
+      n.key.scancode = SDL_GetScancodeFromKey(SDL_Keycode(out.code), nullptr);
+      n.key.down = down;
+      break;
+    case Kind::AsIs: break;
+  }
+  e = n;
+  return true;
+}
+
+// SDL_PollEvent through the player's controls: presses come out as the game knows them.
+// `raw`: also the press as it came (Settings > Controls waits for one).
+bool poll_event(Session& s, SDL_Event& e, RawPress* raw = nullptr) {
+  while (SDL_PollEvent(&e)) {
+    if (raw) *raw = {};
+    if (remap_event(s, e, raw)) return true;
+  }
+  return false;
+}
+
+// Whether a menus' control is held now (any button whose press went on as it), for the
+// lists' repeat while held.
+bool control_held(const Session& s, vib::Control k) {
+  using Kind = Session::Sent::Kind;
+  const vib::Canonical c = vib::canonical(vib::Context::Menus, k);
+  for (const auto& [id, o] : s.sent)
+    if ((o.kind == Kind::Pad && c.pad >= 0 && o.code == std::uint32_t(c.pad)) || (o.kind == Kind::Key && c.key != 0 && o.code == c.key))
+      return true;
+  return false;
+}
+
+// A key's name for Settings > Controls (UTF-8; the line font draws what it can).
+std::string key_name(std::uint32_t k) {
+  switch (k) {
+    case SDLK_EQUALS: return "Equals";
+    case SDLK_RETURN: return "Enter";
+    case SDLK_ESCAPE: return "Esc";
+    case SDLK_SPACE: return "Space";
+    default: break;
+  }
+  const char* n = SDL_GetKeyName(SDL_Keycode(k));
+  return n && n[0] ? n : std::string();
+}
+
 bool common_event(Session& s, const SDL_Event& e) {
   if (e.type == SDL_EVENT_DID_ENTER_FOREGROUND) s.renderer.surface_changed();
   if (e.type == SDL_EVENT_WILL_ENTER_BACKGROUND || e.type == SDL_EVENT_DID_ENTER_FOREGROUND) s.touch.clear();
@@ -1030,6 +1203,7 @@ void apply_settings(Session& s) {
   if (s.opt.headset) s.opt.vr = !o.vr_classic;
   // (The headset's line width and wobble on the classic screen too: owner, session 5.)
   s.line_width = s.opt.headset ? o.vr_line_width : o.line_width;
+  s.touch.set_assignment(o.touch_buttons);  // (Settings > Controls: the phone's touch buttons)
   s.audio.adjust_offset(o.audio_offset_ms - s.audio.offset_ms());
   Clip::set_smooth(s.opt.smooth || o.smooth_animation || s.opt.headset);  // always smooth in a headset (the classic screen too: owner)
   s.audio.set_volumes(s.opt.music.value_or(o.music_volume), s.opt.sfx.value_or(o.effects_volume));
@@ -1070,7 +1244,7 @@ void setup_panel(SettingsPanel& p, bool vr, bool pause) {
                                   I::ResetColours});
   std::vector<I> top;
   if (pause) top.push_back(I::Continue);
-  top.insert(top.end(), {I::Visual, I::Modifiers, I::CustomColours, I::Calibration});
+  top.insert(top.end(), {I::Visual, I::Modifiers, I::CustomColours, I::Calibration, I::Controls});
 #ifdef VIB_PHONE
   top.push_back(I::TouchButtons);  // (phones: the touch buttons' look; no window to set up)
   if (!pause) top.push_back(I::ChangeDisc);  // (a new disc imported, then the game starts again with it)
@@ -1180,6 +1354,7 @@ void draw_frame(Session& s, std::vector<vibr::Layer>& layers, double update_ms, 
   if (s.touch_on && !s.opt.headset && s.panel) {
     const float a = s.renderer.picture_aspect() > 0 ? s.renderer.picture_aspect() : 16.0f / 9.0f;
     if (std::abs(s.touch.aspect() - a) > 1e-3f) s.touch.layout(a);
+    s.touch.set_assignment(s.save.options.touch_buttons);  // (Settings > Controls)
     SceneView v;
     v.eye = {0, 0, 0}, v.target = {0, 0, 4730}, v.fov_y = float(682 * 6.28318530717958647692 / 4096.0);
     const float unit = 4000.0f * std::tan(0.5f * v.fov_y);
@@ -1195,7 +1370,7 @@ void draw_frame(Session& s, std::vector<vibr::Layer>& layers, double update_ms, 
       if (!s.touch.shown(b)) continue;
       const std::uint8_t shade = s.touch.held(b) ? 235 : 120;
       for (const SceneLine& l : s.touch.button_lines(b, style, unit, 4000.0f, shade)) add(l, 0, 0, 0);
-      if (const char* text = TouchControls::label(b, style)) {  // L1, R1
+      if (const char* text = TouchControls::label(s.touch.action_at(b), style)) {  // L1, R1 (as the action it does there)
         const TouchControls::Place& p = s.touch.place(b);
         for (SceneLine l : s.panel->text_lines(to_font_text(text), 1.3f, 0, 0)) {
           l.colour = {shade, shade, shade};
@@ -1351,19 +1526,13 @@ struct PlayPreview {
   }
 };
 
-// Left or right held now, on the keyboard or any gamepad's d-pad (for the panel's repeat).
+// The menus' directions held now, by any button set to them (Settings > Controls), for
+// the lists' repeat while held.
 void held_directions(Session& s, SettingsPanel::Input& in) {
-  const bool* keys = SDL_GetKeyboardState(nullptr);
-  in.held_left = keys[SDL_SCANCODE_LEFT] || keys[SDL_SCANCODE_A];
-  in.held_right = keys[SDL_SCANCODE_RIGHT] || keys[SDL_SCANCODE_D];
-  in.held_up = keys[SDL_SCANCODE_UP] || keys[SDL_SCANCODE_W];
-  in.held_down = keys[SDL_SCANCODE_DOWN] || keys[SDL_SCANCODE_S];
-  for (const auto& [id, pad] : s.pads) {
-    in.held_left = in.held_left || SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
-    in.held_right = in.held_right || SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
-    in.held_up = in.held_up || SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP);
-    in.held_down = in.held_down || SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-  }
+  in.held_up = control_held(s, vib::Control::Up);
+  in.held_down = control_held(s, vib::Control::Down);
+  in.held_left = control_held(s, vib::Control::Left);
+  in.held_right = control_held(s, vib::Control::Right);
   const vibr::Display::ControllerSticks c = s.renderer.controller_sticks();  // (Touch: the left stick in the menus)
   in.held_up = in.held_up || c.held[0];
   in.held_down = in.held_down || c.held[1];
@@ -1579,6 +1748,141 @@ void number_below_vibri(const std::vector<SceneLine>& text, float vibri_z, Vec3f
   }
 }
 
+// Ours (session 7): Settings > Controls. The controllers this version can use (on a
+// phone the touch buttons too); for each, play's and the menus' controls with their
+// buttons; confirm then a button sets one, right then a button adds one, left takes the
+// last away (vib/controls_screen.h). The menus' own controls move through it; while it
+// waits, the next press on that controller is taken as it came. Changes apply at once
+// and are saved. Returns false if the window was closed (the quit is passed on).
+bool run_controls(Session& s, SettingsPanel& panel) {
+  using vib::Device;
+  std::vector<Device> devices;
+  bool touch_screen = false;
+#ifdef VIB_PHONE
+  touch_screen = true;
+  devices = {Device::Gamepad};
+#else
+  if (s.opt.headset) devices.push_back(Device::VrControllers);
+  devices.push_back(Device::Gamepad);
+#ifndef __ANDROID__
+  devices.push_back(Device::Keyboard);
+#endif
+#endif
+  ControlsScreen screen(panel.language(), devices, touch_screen);
+  screen.set_key_name(key_name);
+  std::printf("Controls: opened\n");
+  std::uint64_t last_ns = SDL_GetTicksNS();
+  std::uint32_t frame = 0;
+  std::vector<vibr::LineInstance> lines;
+  for (;;) {
+    const std::uint64_t now_ns = SDL_GetTicksNS();
+    const double dt = double(now_ns - last_ns) * 1e-9;
+    last_ns = now_ns;
+    SettingsPanel::Input in;
+    bool changed = false;
+    SDL_Event ev;
+    RawPress raw;
+    s.input_context = vib::Context::Menus;
+    while (poll_event(s, ev, &raw)) {
+      if (ev.type == SDL_EVENT_QUIT) {
+        SDL_PushEvent(&ev);  // (for the caller to see)
+        if (s.write_save) s.write_save();
+        return false;
+      }
+      if (ev.type == SDL_EVENT_GAMEPAD_ADDED) {
+        if (SDL_Gamepad* g = SDL_OpenGamepad(ev.gdevice.which)) s.pads[ev.gdevice.which] = g;
+        continue;
+      }
+      if (ev.type == SDL_EVENT_GAMEPAD_REMOVED) {
+        if (auto it = s.pads.find(ev.gdevice.which); it != s.pads.end()) SDL_CloseGamepad(it->second), s.pads.erase(it);
+        continue;
+      }
+      if (ev.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || ev.type == SDL_EVENT_WINDOW_RESIZED) {
+        s.renderer.request_resize();
+        continue;
+      }
+      if (screen.waiting()) {  // the next press on the controller being set, as it came
+        if (raw.valid && raw.down && raw.device == screen.waiting_for()) {
+          const ControlsScreen::Result r = screen.pressed(raw.button, s.save.options);
+          changed = changed || r == ControlsScreen::Result::Changed;
+          s.fx.number(1, r == ControlsScreen::Result::Refused ? 10 : 90, 5);  // (the miss sound for a refusal)
+        } else if ((is_mouse(ev) && ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN) || ev.type == SDL_EVENT_FINGER_DOWN) {
+          screen.stop_waiting();  // (a click or a touch: never mind)
+        }
+        continue;
+      }
+      if (common_event(s, ev)) continue;  // (F11 or Alt+Enter; the app coming back; touch buttons hidden)
+      if (is_finger(ev)) {  // (phones: swipes move, a tap confirms, the back button goes back)
+        s.touch.set_mode(TouchControls::Mode::Menus);
+        const TouchControls::Result r = touch_event(s, ev);
+        if (r.back || r.options) in.cancel = true;
+        if (r.swipe == 1) in.up = true;
+        if (r.swipe == 2) in.down = true;
+        if (r.swipe == 3) in.left = true;
+        if (r.swipe == 4) in.right = true;
+        if (r.tap) in.confirm = true;
+        continue;
+      }
+      if (is_mouse(ev)) {  // the wheel moves, left click confirms, right click goes back
+        const MouseInput m = mouse_event(s, ev, false);
+        if (m.wheel > 0) in.up = true;
+        if (m.wheel < 0) in.down = true;
+        if (m.left_click) in.confirm = true;
+        if (m.right_click) in.cancel = true;
+        continue;
+      }
+      if (ev.type == SDL_EVENT_KEY_DOWN) {
+        switch (ev.key.key) {
+          case SDLK_UP: in.up = true; break;
+          case SDLK_DOWN: in.down = true; break;
+          case SDLK_LEFT: in.left = true; break;
+          case SDLK_RIGHT: in.right = true; break;
+          case SDLK_RETURN: in.confirm = true; break;
+          case SDLK_ESCAPE: case SDLK_AC_BACK: in.cancel = true; break;
+          default: break;
+        }
+      } else if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        switch (ev.gbutton.button) {
+          case SDL_GAMEPAD_BUTTON_DPAD_UP: in.up = true; break;
+          case SDL_GAMEPAD_BUTTON_DPAD_DOWN: in.down = true; break;
+          case SDL_GAMEPAD_BUTTON_DPAD_LEFT: in.left = true; break;
+          case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: in.right = true; break;
+          case SDL_GAMEPAD_BUTTON_SOUTH: in.confirm = true; break;
+          case SDL_GAMEPAD_BUTTON_EAST: in.cancel = true; break;
+          default: break;
+        }
+      }
+    }
+    held_directions(s, in);
+    const ControlsScreen::Result r = screen.tick(in, dt, s.save.options);
+    if (r == ControlsScreen::Result::Close) break;
+    if (r == ControlsScreen::Result::Moved || r == ControlsScreen::Result::Waiting) s.fx.number(1, 50, 5);
+    if (r == ControlsScreen::Result::Changed) s.fx.number(1, 90, 5), changed = true;
+    if (r == ControlsScreen::Result::Refused) s.fx.number(1, 10, 5);
+    if (changed) {
+      s.touch.set_assignment(s.save.options.touch_buttons);
+      if (s.write_save) s.write_save();
+    }
+
+    // Draw: through the text camera (in a headset 1 m away), as the calibration screens.
+    const float size = s.opt.vr ? 0.25f : 1.0f;
+    const auto seed = next_random(static_cast<std::uint32_t>(double(now_ns) * 1e-9 * kOriginalRefresh) * 2654435761u);
+    std::vector<SceneLine> text = screen.lines(panel, s.save.options, seed);
+    for (SceneLine& ln : text) {
+      for (Vec3f* q : {&ln.a, &ln.b}) *q = {q->x * size, q->y * size, 4000.0f * size};
+      ln.jitter_a = {ln.jitter_a.x * size, ln.jitter_a.y * size, 0}, ln.jitter_b = {ln.jitter_b.x * size, ln.jitter_b.y * size, 0};
+      ln.shake_a *= size, ln.shake_b *= size;
+    }
+    tag_menu(text);  // (custom colours: Menu)
+    to_instances(s, text, ++frame, lines);
+    std::vector<vibr::Layer> out{{&lines, vibr::look_at({0, 0, 0}, {0, 0, 4730}, {0, -1, 0}), float(682 * 6.28318530717958647692 / 4096.0)}};
+    draw_frame(s, out, 0.0, double(SDL_GetTicksNS() - now_ns) * 1e-6);
+  }
+  std::printf("Controls: closed\n");
+  if (s.write_save) s.write_save();
+  return true;
+}
+
 // Ours: sound calibration (task 3.6, in the settings' Calibration group). A click track
 // at 120 a minute plays as the music; the player presses any action button on each
 // click; each press is placed by the clock play judges with (TapCalibration), and after
@@ -1649,7 +1953,8 @@ bool run_calibration(Session& s, SettingsPanel& panel, bool picture) {
     bool confirm = false, cancel = false;
     std::vector<std::uint64_t> presses;
     SDL_Event ev;
-    while (SDL_PollEvent(&ev)) {
+    s.input_context = vib::Context::Menus;  // (Settings > Controls: play's or the menus')
+    while (poll_event(s, ev)) {
       if (common_event(s, ev)) continue;  // (F11 or Alt+Enter; the app coming back; touch buttons hidden)
       switch (ev.type) {
         case SDL_EVENT_QUIT:
@@ -2068,7 +2373,8 @@ Result play_song(Session& s, int song, int track_index, int& points, std::uint32
     const std::uint64_t frame_start_ns = SDL_GetTicksNS();
     presses.clear();
     SDL_Event e;
-    while (SDL_PollEvent(&e)) {
+    s.input_context = (paused || celebrating) ? vib::Context::Menus : vib::Context::Play;  // (Settings > Controls: play's or the menus')
+    while (poll_event(s, e)) {
       if (common_event(s, e)) continue;  // (F11 or Alt+Enter; the app coming back; touch buttons hidden)
       if (is_finger(e)) {  // (task 4.20: the touch buttons; in the pause our settings)
         s.touch.set_mode(paused || celebrating ? TouchControls::Mode::Menus : TouchControls::Mode::Play);
@@ -2250,6 +2556,10 @@ Result play_song(Session& s, int song, int track_index, int& points, std::uint32
           break;
         case SettingsPanel::Action::CalibratePicture:
           if (!run_calibration(s, *s.panel, true)) return Result::Quit;
+          last_ns = SDL_GetTicksNS();
+          break;
+        case SettingsPanel::Action::Controls:
+          if (!run_controls(s, *s.panel)) return Result::Quit;
           last_ns = SDL_GetTicksNS();
           break;
         case SettingsPanel::Action::QuitSong:
@@ -3053,7 +3363,8 @@ int run(int argc, char** argv) {
         std::vector<vibr::LineInstance> loading_lines;
         while (!ready()) {
           SDL_Event ev;
-          while (SDL_PollEvent(&ev)) {
+          s.input_context = vib::Context::Menus;  // (Settings > Controls: play's or the menus')
+          while (poll_event(s, ev)) {
             if (common_event(s, ev)) continue;
             if (is_finger(ev)) {  // (phones: the back button cancels)
               s.touch.set_mode(TouchControls::Mode::Menus);
@@ -3156,7 +3467,8 @@ int run(int argc, char** argv) {
       Course chosen = Course::Bronze;
       while (running) {
         SDL_Event e;
-        while (SDL_PollEvent(&e)) {
+        s.input_context = vib::Context::Menus;  // (Settings > Controls: play's or the menus')
+        while (poll_event(s, e)) {
           if (common_event(s, e)) continue;  // (F11 or Alt+Enter; the app coming back; touch buttons hidden)
           auto press = [&](int which, bool down) {
             bool* p[6] = {&pressed.up, &pressed.down, &pressed.left, &pressed.right, &pressed.confirm, &pressed.cancel};
@@ -3422,6 +3734,14 @@ int run(int argc, char** argv) {
             if (act == SettingsPanel::Action::Recentre) renderer.recentre();
             if (act == SettingsPanel::Action::Calibrate || act == SettingsPanel::Action::CalibratePicture) {
               if (!run_calibration(s, panel, act == SettingsPanel::Action::CalibratePicture)) {
+                running = false;
+                break;
+              }
+              last_ns = SDL_GetTicksNS();
+              behind = 0;
+            }
+            if (act == SettingsPanel::Action::Controls) {
+              if (!run_controls(s, panel)) {
                 running = false;
                 break;
               }

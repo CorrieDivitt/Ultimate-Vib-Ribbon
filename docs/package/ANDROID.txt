@@ -27,7 +27,8 @@ The screen turns sideways. Two buttons for each thumb:
   left:  Block above, Pit below          right: Loop above, Wave below
   Pairs: press both at once.
 Options > Touch buttons shows them as the obstacles' shapes or as the original's
-PlayStation buttons (L1, Down, R1, X).
+PlayStation buttons (L1, Down, R1, X). Options > Controls > Touch screen moves each
+action to another of the four buttons; with a gamepad it gives any action any button.
 - The button at the top right opens the options menu (in a song it pauses).
 - In the menus: tap to choose, swipe to move, the arrow at the top left goes back
   (so does Android's back).

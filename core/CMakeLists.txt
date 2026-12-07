@@ -24,6 +24,8 @@ add_library(vibcore STATIC
   src/own_cd.cpp
   src/file_picker.cpp
   src/perf_overlay.cpp
+  src/controls.cpp
+  src/controls_screen.cpp
 )
 target_include_directories(vibcore PUBLIC include)
 target_link_libraries(vibcore PRIVATE vib_warnings)

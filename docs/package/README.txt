@@ -22,6 +22,8 @@ IN THE GAME
   a song it pauses. Most of the settings are there: the camera, colours, scroll
   speed, timing feedback, glow, calibration, the original look and more.
   Exit is on the title's menu (B jumps to it).
+  Options > Controls: give any action any button (gamepad, keyboard, VR
+  controllers; in songs and in the menus). Below is the starting layout.
 
 CONTROLS (keyboard / gamepad)
   Block        Left arrow, A         left shoulder (LB)
