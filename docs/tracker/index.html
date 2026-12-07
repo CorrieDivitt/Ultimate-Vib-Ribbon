@@ -146,7 +146,7 @@ button.copy{font-family:var(--display);font-size:12px;background:var(--ink);colo
    status values: done | active | todo | blocked | ask (needs the owner's answer) */
 const T = {
   goal: "A version of Vib-Ribbon playable in VR on PCVR and Meta Quest 3, with responsive, consistent timing and visuals that do justice to the original. Steam Frame and levels from your own music are stretch goals.",
-  updated: "2026-11-22, session 6 (4.16 the Ultimate PC version: A to G, Exit and the launcher done; while you were away: 4.17 difficulty, 6.3 notices, icons, the Quest guide, the test matrix; your answers recorded as D12-D15; S.2 built; 4.20 Android flat first build; your phone tests: the disc import asks for missing track files; 4.20 locked in as experimental (D16); Wobble hold Off (D17); release notes drafted; 4.16 and 6.5 done; Extreme difficulty (D18), reworked and kept; Difficulty listed as experimental (D19); release items: README rewritten, 1.0.0 set, signed APKs working, repository checked, release script ready; 6.14 missing-disc panel done; QUEST.txt explains SideQuest; 1.0 pack being rebuilt; repository public and renamed Ultimate-Vib-Ribbon (D20); CI running again; Windows zip renamed (D21); 1.0.0 RELEASED)",
+  updated: "2026-12-07, session 7 (P.7 Options > Controls built: any action on any button, gamepad, keyboard, VR controllers and the phone's touch buttons; waiting for your test; not yet on GitHub, see the Session 7 commands)",
   approach: "Native VR port. Game logic from the decompilation, assets read from your own disc, emulator used as the reference to test against.",
   asks: [
             
@@ -262,7 +262,8 @@ const T = {
       {id:"P.3", s:"todo", t:"High-contrast mode"},
       {id:"P.4", s:"todo", t:"Vibration strength"},
       {id:"P.5", s:"todo", t:"Reduce flashing: calmer full combo celebrations"},
-      {id:"P.6", s:"todo", t:"Left-handed Touch layout"}
+      {id:"P.6", s:"todo", t:"Left-handed Touch layout", note:"Possible now with P.7 (Options > Controls > VR controllers): swap the left and right controllers' actions by hand. A one-press preset is still open."},
+      {id:"P.7", s:"active", t:"Options > Controls: give any action any button, on every version", note:"Built (session 7), waiting for your test. Options > Controls, in the pause and the menus: the controllers this version has (PC: gamepad, keyboard, and VR controllers in a headset; Quest: VR controllers and gamepad; phone: touch screen and gamepad), each with Playing and Menus lists and Reset to defaults. On a control: A (confirm) then a button sets it, right then a button adds one (up to 4), left takes the last away; nothing pressed for 5 s cancels. A button that was another control's only one swaps them; nothing is ever left without a button (refused with a note). Phone: Touch screen moves block, pit, loop and wave between the four touch buttons. Saved in save.txt (controls lines, only what differs from ours). Every press goes through the controls before the game sees it (handoff 2ap). Not yet seen running: the cloud session could not push to GitHub, so the change comes as a bundle file in F:\\VibRibbonVR (Session 7 commands)."}
      ]}
   ],
   decisions: [
@@ -298,6 +299,14 @@ const T = {
     {id:"R7", t:"PAL disc. Video ran at 50 Hz on the original.", why:"Low risk because gameplay follows the audio clock."}
   ],
   commands: [
+    {state:"Session 7 (Controls): get the change in", what:"This session could not push to GitHub, so the change is a git bundle in F:\\VibRibbonVR. This brings your copy up to date, adds the change as the branch controls-remap, puts it on main and pushes it to GitHub. (If git says your copy has changes of its own, tell me what it lists.)",
+     code:'cd F:\\VibRibbonVR\\Vib-Ribbon-VR\ngit checkout main\ngit pull\ngit fetch ..\\controls-remap.bundle controls-remap:controls-remap\ngit merge --ff-only controls-remap\ngit push origin main'},
+    {state:"Session 7 (Controls): PC test", what:"Builds and runs the tests, then the game on the monitor, then in the headset. In the game: Start (or P / Tab), then Controls, near the bottom of the list.",
+     code:'& "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\Common7\\Tools\\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64\ncd F:\\VibRibbonVR\\Vib-Ribbon-VR\ncmake --build --preset dev\nctest --preset dev\n.\\build\\dev\\apps\\game\\vibplay.exe\n.\\build\\dev\\apps\\game\\vibplay.exe --vr'},
+    {state:"Session 7 (Controls): Quest test", what:"Builds the signed Quest APK (your headset has the release-signed one, so a debug build would not install over it), installs it (keeps disc and save), starts it and shows the log.",
+     code:'cd F:\\VibRibbonVR\\Vib-Ribbon-VR\\android\n$env:JAVA_HOME = "C:\\Program Files\\Android\\Android Studio\\jbr"\n$env:ANDROID_HOME = "$env:LOCALAPPDATA\\Android\\Sdk"\n.\\gradlew.bat assembleQuestRelease\nadb install -r app\\build\\outputs\\apk\\quest\\release\\app-quest-release.apk\nadb shell am start -n io.github.corriedivitt.vibribbonvr/org.libsdl.app.SDLActivity\nadb logcat -s vibplay:*'},
+    {state:"Common: reset controls by hand", what:"If a layout ever goes wrong: Options > Controls > the controller > Reset to defaults. Or delete the lines starting with controls (and touch_buttons) from save.txt; Notepad opens it.",
+     code:'notepad "$env:APPDATA\\VibRibbonVR\\VibRibbonVR\\save.txt"'},
     {state:"Release: make the signing key (once)", what:"Makes your own key for signing the APKs (6.8): it asks for a password and a name. Then fill android\\keystore.properties (Notepad opens it) with four lines: storeFile=F:/VibRibbonVR/keys/vib-ribbon-release.jks, storePassword=..., keyAlias=vibribbon, keyPassword=... (the same password). Back up the .jks file and the password: without them no later version can update an installed one.",
      code:'mkdir F:\\VibRibbonVR\\keys\n& "C:\\Program Files\\Android\\Android Studio\\jbr\\bin\\keytool.exe" -genkeypair -v -keystore F:\\VibRibbonVR\\keys\\vib-ribbon-release.jks -alias vibribbon -keyalg RSA -keysize 4096 -validity 36500\nnotepad F:\\VibRibbonVR\\Vib-Ribbon-VR\\android\\keystore.properties'},
     {state:"Quest: test the missing-disc panel (6.14)", what:"Builds and installs the signed Quest APK, hides the disc folder, starts the game (expect a flat panel: Disc image not found), then puts the disc folder back.",
