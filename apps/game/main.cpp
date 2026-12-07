@@ -1246,15 +1246,17 @@ void setup_panel(SettingsPanel& p, bool vr, bool pause) {
   top.insert(top.end(), {I::Visual, I::Modifiers, I::CustomColours, I::Calibration, I::Controls});
 #ifdef VIB_PHONE
   top.push_back(I::TouchButtons);  // (phones: the touch buttons' look; no window to set up)
-  if (!pause) top.push_back(I::ChangeDisc);  // (a new disc imported, then the game starts again with it)
 #else
   if (!vr) top.push_back(I::Display);
   if (vr) top.push_back(I::Recentre);
-#ifndef __ANDROID__
-  if (!pause) top.push_back(I::ChangeDisc);  // (task 4.16 I: the game starts again with the other disc)
 #endif
+  top.insert(top.end(), {I::SoundEffects, I::EffectsVolume, I::Vibration});
+#if defined(VIB_PHONE) || !defined(__ANDROID__)
+  // Just above Resume in the menus' list (owner, session 7): the game starts again with the
+  // other disc (task 4.16 I; on a phone a new disc is imported first). Not on the Quest.
+  if (!pause) top.push_back(I::ChangeDisc);
 #endif
-  top.insert(top.end(), {I::SoundEffects, I::EffectsVolume, I::Vibration, I::ResumeStyle});
+  top.push_back(I::ResumeStyle);
   if (pause) top.push_back(I::QuitSong);
   p.set_items(std::move(top));
 }

@@ -10,9 +10,9 @@ This is an unofficial project, not affiliated with Sony Interactive Entertainmen
 
 | Version | Runs on | Download | State |
 |---|---|---|---|
-| Vib-Ribbon VR | PC VR through OpenXR: Meta Quest Link, Virtual Desktop, SteamVR | Windows zip | 1.0 |
-| Vib-Ribbon | Windows, on a monitor | Windows zip (the same one) | 1.0 |
-| Vib-Ribbon VR for Quest | Meta Quest 3, standalone (no PC needed to play) | Quest APK, sideloaded | 1.0 |
+| Vib-Ribbon VR | PC VR through OpenXR: Meta Quest Link, Virtual Desktop, SteamVR | Windows zip | 1.1 |
+| Vib-Ribbon | Windows, on a monitor | Windows zip (the same one) | 1.1 |
+| Vib-Ribbon VR for Quest | Meta Quest 3, standalone (no PC needed to play) | Quest APK, sideloaded | 1.1 |
 | Vib-Ribbon for Android | Android phones and tablets, sideways, touch buttons or a gamepad | Android APK | **Experimental: feedback welcome** |
 
 Downloads are on the [Releases](../../releases) page. What changed is in the [release notes](docs/RELEASE_NOTES.md).

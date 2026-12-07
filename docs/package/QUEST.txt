@@ -11,7 +11,7 @@ WHAT YOU NEED
   developer account first). Restart the headset.
 - A USB-C cable, and adb on a Windows PC: Google's "SDK Platform-Tools" for Windows
   (unzip anywhere; the commands below are run in that folder in PowerShell).
-- The APK (Vib-Ribbon-VR-Quest-1.0.0.apk, beside this file) and your disc image's folder.
+- The APK (Vib-Ribbon-VR-Quest-1.1.0.apk, beside this file) and your disc image's folder.
 
 THE EASY WAY: SIDEQUEST
 SideQuest (sidequestvr.com, free, for Windows, Mac and Linux) installs APKs on the
@@ -29,7 +29,7 @@ ONCE
      .\adb devices
    The headset should be listed as "device".
 2. Install the game:
-     .\adb install -r "C:\path\to\Vib-Ribbon-VR-Quest-1.0.0.apk"
+     .\adb install -r "C:\path\to\Vib-Ribbon-VR-Quest-1.1.0.apk"
 3. Start it once and stop it, so that it makes its own folder (a folder made by adb
    first would belong to adb, and the game could not read it):
      .\adb shell am start -n io.github.corriedivitt.vibribbonvr/org.libsdl.app.SDLActivity

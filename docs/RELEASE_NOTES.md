@@ -2,6 +2,25 @@
 
 What changed in each release.
 
+## 1.1.0 (2026-12-07): your own controls
+
+Downloads (same as 1.0, new version numbers):
+
+- **Windows, monitor and PC VR**: `Ultimate-Vib-Ribbon-Windows-1.1.0.zip`
+- **Meta Quest 3**: `Vib-Ribbon-VR-Quest-1.1.0.zip`
+- **Android phones and tablets**, **experimental, feedback welcome**: `Vib-Ribbon-Android-1.1.0-experimental.zip`
+
+New:
+
+- **Options > Controls**: give any action any button, separately for the gamepad, the keyboard and the VR controllers (on PC VR and the Quest), in songs and in the menus. Confirm then a button sets it, Right then a button adds a second (up to four), Left removes the last. Taking a button that was another action's only one swaps the two, so nothing is ever left without a button. Reset to defaults asks first. On a phone, block, pit, loop and wave can be moved between the four touch buttons.
+
+Changed:
+
+- Touch controllers: the right stick no longer changes the scroll speed when flicked sideways; give Scroll speed + and - buttons in Options > Controls if you want them.
+- Change disc now sits just above Resume in the options.
+
+Your settings and high scores carry over. The Quest and Android APKs install over 1.0 (same signing key).
+
 ## 1.0.0 (2026-11-22): first release
 
 Downloads:
