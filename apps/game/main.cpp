@@ -222,6 +222,56 @@ std::string find_disc_on_headset() {
 #endif
 #endif
 
+#ifdef VIB_FRAME
+// The Steam Frame's own SteamOS build (S.3): a native Linux ARM64 program in the headset.
+// Its folder is SDL's per-user one (~/.local/share/VibRibbonVR/VibRibbonVR/ on SteamOS):
+// save.txt, log-frame.txt, and disc/ for the player's disc image. There is no desktop
+// in the headset for a file dialog, so the disc is found there (or in a disc/ folder
+// beside the program) as on the Quest.
+std::string frame_folder() {
+  char* pref = SDL_GetPrefPath("VibRibbonVR", "VibRibbonVR");
+  if (!pref) throw std::runtime_error(std::string("no folder for the game's files: ") + SDL_GetError());
+  std::string p = pref;
+  SDL_free(pref);
+  return p;
+}
+
+// The first .cue (by path) a few folders deep in `root`; empty if none.
+std::filesystem::path first_cue(const std::filesystem::path& root) {
+  std::vector<std::filesystem::path> cues;
+  std::error_code ec;
+  for (std::filesystem::recursive_directory_iterator it(root, std::filesystem::directory_options::skip_permission_denied, ec), end;
+       !ec && it != end; it.increment(ec)) {
+    if (it.depth() > 3) {
+      it.disable_recursion_pending();
+      continue;
+    }
+    std::string ext = it->path().extension().string();
+    for (char& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
+    if (ext == ".cue") cues.push_back(it->path());
+  }
+  std::sort(cues.begin(), cues.end());
+  return cues.empty() ? std::filesystem::path() : cues.front();
+}
+
+// The disc: in the game's folder's disc/, else in disc/ beside the program; empty if neither.
+std::string find_frame_disc() {
+  std::filesystem::path cue = first_cue(std::filesystem::path(frame_folder()) / "disc");
+  if (cue.empty())
+    if (const char* base = SDL_GetBasePath()) cue = first_cue(std::filesystem::path(base) / "disc");
+  return cue.string();
+}
+
+// Everything printed goes to log-frame.txt in the game's folder (a program started from
+// the Steam library has no console to read).
+void log_to_frame_file() {
+  const std::string path = frame_folder() + "log-frame.txt";
+  if (!std::freopen(path.c_str(), "w", stdout)) return;
+  std::setvbuf(stdout, nullptr, _IONBF, 0);  // (every line reaches the file, even if the game stops)
+  if (std::freopen(path.c_str(), "a", stderr)) std::setvbuf(stderr, nullptr, _IONBF, 0);
+}
+#endif
+
 using namespace vib;
 
 constexpr std::int32_t kDelay = kLookAheadBlocks * kBlockSize;  // 8 s look-ahead, 22.05 kHz samples
@@ -1251,7 +1301,7 @@ void setup_panel(SettingsPanel& p, bool vr, bool pause) {
   if (vr) top.push_back(I::Recentre);
 #endif
   top.insert(top.end(), {I::SoundEffects, I::EffectsVolume, I::Vibration});
-#if defined(VIB_PHONE) || !defined(__ANDROID__)
+#if (defined(VIB_PHONE) || !defined(__ANDROID__)) && !defined(VIB_FRAME)
   // Just above Resume in the menus' list (owner, session 7): the game starts again with the
   // other disc (task 4.16 I; on a phone a new disc is imported first). Not on the Quest.
   if (!pause) top.push_back(I::ChangeDisc);
@@ -1760,7 +1810,7 @@ bool run_controls(Session& s, SettingsPanel& panel) {
 #else
   if (s.opt.headset) devices.push_back(Device::VrControllers);
   devices.push_back(Device::Gamepad);
-#ifndef __ANDROID__
+#if !defined(__ANDROID__) && !defined(VIB_FRAME)
   devices.push_back(Device::Keyboard);
 #endif
 #endif
@@ -2070,8 +2120,12 @@ bool run_calibration(Session& s, SettingsPanel& panel, bool picture) {
       const double since = beat - std::floor(beat);  // of the last beat
       const bool hit = beat >= 0 && since < 0.12 && !TapCalibration::over(drawn);
       constexpr int kSides = 40;
-      for (const float r : hit ? std::initializer_list<float>{110.0f, 135.0f, 160.0f} : std::initializer_list<float>{110.0f})
+      // (The ring thickens on the beat: three circles, else one. Not a ?: of two
+      // initializer lists, whose arrays would be gone before the loop read them.)
+      static constexpr float kRings[3] = {110.0f, 135.0f, 160.0f};
+      for (int ring = 0; ring < (hit ? 3 : 1); ++ring)
         for (int k = 0; k < kSides; ++k) {
+          const float r = kRings[ring];
           const double a0 = 6.28318530717958647692 * k / kSides, a1 = 6.28318530717958647692 * (k + 1) / kSides;
           add(r * float(std::cos(a0)), kY + r * float(std::sin(a0)), r * float(std::cos(a1)), kY + r * float(std::sin(a1)), 255);
         }
@@ -2995,6 +3049,10 @@ int run(int argc, char** argv) {
   // draw (SDL would otherwise stop the loop inside its event polling).
   SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "0");
 #endif
+#ifdef VIB_FRAME
+  opt.vr = true;  // (the Steam Frame build is always in the headset)
+  if (opt.cue.empty()) opt.cue = find_frame_disc();  // (empty: save.txt's disc_path, below)
+#endif
 #ifdef VIB_PHONE
   opt.vr = false;  // (phones and tablets: the monitor's game, with touch controls)
   SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");  // (touches are the touch controls', not a mouse)
@@ -3042,7 +3100,15 @@ int run(int argc, char** argv) {
 
   SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON, "1");  // (Windows: our icon, resource 1, on the window and the taskbar)
   SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON_SMALL, "1");
-  if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) throw std::runtime_error(std::string("SDL_Init: ") + SDL_GetError());
+  if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
+#ifdef VIB_FRAME
+    // (No display server for a window: the headset needs none, only the keyboard used it.)
+    std::printf("No window (%s): carrying on without one\n", SDL_GetError());
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD))
+#endif
+      throw std::runtime_error(std::string("SDL_Init: ") + SDL_GetError());
+  }
   // The disc: named on the command line, else the one picked before (save.txt's
   // disc_path), else the player picks it now in a file dialog; remembered.
   if (g_disc_changed) opt.cue = save.options.disc_path, g_disc_changed = false;
@@ -3065,6 +3131,9 @@ int run(int argc, char** argv) {
 #if defined(__ANDROID__) && !defined(VIB_PHONE)
     (void)asked;
     throw std::runtime_error("no disc image on the headset");
+#elif defined(VIB_FRAME)
+    (void)asked;
+    throw std::runtime_error("no disc image on the Steam Frame: copy your .cue and .bin files into " + frame_folder() + "disc");
 #elif defined(VIB_PHONE)
     (void)asked;  // (import_disc explains what to pick)
     opt.cue = import_disc(headset_folder() + "/disc");
@@ -3155,6 +3224,8 @@ int run(int argc, char** argv) {
       std::vector<int> rates;
       for (const float r : renderer.refresh_rates()) rates.push_back(int(std::lround(r)));
       panel.set_refresh_rates(std::move(rates));
+      if (renderer.runtime_refresh_rate() > 0)
+        panel.set_runtime_refresh([&renderer] { return int(std::lround(renderer.runtime_refresh_rate())); });
       panel.set_passthrough_available(renderer.passthrough_available());
       if (!opt.headset) panel.set_display_modes(monitor_modes(window));
     }
@@ -4297,6 +4368,9 @@ void log_to_file_without_console(const char* path_utf8);  // (windows_log.cpp)
 int main(int argc, char** argv) {
 #ifdef __ANDROID__
   log_to_logcat();
+#endif
+#ifdef VIB_FRAME
+  log_to_frame_file();
 #endif
 #ifdef _WIN32
   // Started without a console (the packaged programs): the log goes beside save.txt.

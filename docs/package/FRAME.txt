@@ -1,0 +1,62 @@
+Vib-Ribbon VR on a Steam Frame (standalone, SteamOS's own build)
+https://github.com/CorrieDivitt/Ultimate-Vib-Ribbon
+
+EXPERIMENTAL: this build is new. Feedback welcome (see the end of this file).
+
+This is the game built for the Steam Frame's own SteamOS: a native ARM64 Linux
+program, not the Quest's Android APK. It contains no part of the game: it plays your
+own copy of the PAL disc (SCES-02873), from a disc image (a .cue file with its .bin
+files) that you put beside it.
+
+WHAT YOU NEED
+- Developer Mode on the Frame: Steam Settings > System > Enable Developer Mode.
+- On a PC: Steam, and the SteamOS Devkit Client (a free tool in Steam: search your
+  library for it with Tools shown).
+- This folder (Ultimate-Vib-Ribbon-SteamFrame) and your disc image's folder.
+
+ONCE: PAIR THE FRAME WITH YOUR PC
+1. On the Frame: Settings > Developer > Pair new host.
+2. On the PC, open the SteamOS Devkit Client. Under Devkits, connect by IP to "frame"
+   (or the headset's name or IP address), click Register, and confirm on the Frame.
+
+INSTALL
+1. Make a folder for the upload, for example C:\Games\VibRibbonFrame, and put in it:
+   - everything from this folder (vib-ribbon-vr and the text files), and
+   - a folder named "disc" holding your .cue and .bin files.
+   It looks like this:
+     C:\Games\VibRibbonFrame\vib-ribbon-vr
+     C:\Games\VibRibbonFrame\disc\Vib-Ribbon (Europe) (En,Fr,De,Es,It).cue
+     C:\Games\VibRibbonFrame\disc\... .bin files
+   (The disc image goes only to your own headset.)
+2. In the Devkit Client, click Title Upload and fill in:
+     Name:           Vib-Ribbon VR
+     Local Folder:   C:\Games\VibRibbonFrame
+     Start Command:  vib-ribbon-vr
+     Runtime:        Steam Linux Runtime 3.0 ARM64 (Sniper)
+3. Click Upload. The game appears in the Frame's library under Non-Steam, as
+   "Devkit Game: Vib-Ribbon VR". Start it from there, or with Start in the Devkit Client.
+
+To update, put the new vib-ribbon-vr in the same folder and upload again.
+
+THE DISC ELSEWHERE
+The game looks for the first .cue file in its own files' folder on the Frame
+(.local/share/VibRibbonVR/VibRibbonVR/disc in the home folder, beside save.txt), then
+in the "disc" folder beside the program. Either works.
+
+PLAYING
+- The Steam Frame's controllers: triggers or bumpers block and loop, X / Y / left grip /
+  d-pad up or down pit, A / B / right grip wave. Menu opens the game's own options on any
+  screen; View leaves a song. In the menus the d-pad or left stick moves, A or the right
+  trigger confirms, B or the left trigger goes back.
+- Options > Controls gives any action any button.
+- Refresh rate: set in Steam's settings on the Frame (the game shows the rate in use,
+  "set in Steam settings"). 144 Hz runs well.
+- Calibrate once: Options > Calibration > Sound calibration, then Picture calibration.
+
+SAVE AND LOG
+In the game's files' folder on the Frame (see above): save.txt (scores and settings) and
+log-frame.txt (what the game printed; send it with a problem report). The log's
+"Save file:" line shows the exact folder.
+
+FEEDBACK
+Problems and suggestions: https://github.com/CorrieDivitt/Ultimate-Vib-Ribbon/issues

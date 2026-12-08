@@ -72,6 +72,28 @@ jobs:
             docs/package/ANDROID.txt
             docs/notices/THIRD_PARTY_NOTICES.txt
 
+  # The Steam Frame's own build (task S.3): a native Linux ARM64 program, built on an ARM64
+  # machine inside Valve's Steam Linux Runtime 3.0 (sniper) SDK so it runs in the Frame's
+  # runtime; kept as a download from each run, ready for the SteamOS Devkit Client.
+  steam-frame:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile the shaders (the SDK has no glslc)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq glslc
+          mkdir -p build/frame-shaders
+          glslc -mfmt=c -o build/frame-shaders/line.vert.inc apps/common/shaders/line.vert
+          glslc -mfmt=c -o build/frame-shaders/line.frag.inc apps/common/shaders/line.frag
+      - name: Build and check in the sniper SDK (arm64)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src -e VIB_SHADER_INC_DIR=/src/build/frame-shaders \
+            registry.gitlab.steamos.cloud/steamrt/sniper/sdk/arm64:latest bash tools/package/build-frame.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ultimate-vib-ribbon-steam-frame
+          path: dist/Ultimate-Vib-Ribbon-SteamFrame
+
   # The Windows download (task 4.16 I): the launcher, Vib-Ribbon.exe (monitor) and Vib-Ribbon VR.exe
   # (headset) with the C++ runtime linked in, a README and the licence, zipped and kept
   # as a download from each run.

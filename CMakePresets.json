@@ -20,6 +20,20 @@
       }
     },
     {
+      "name": "frame",
+      "displayName": "The Steam Frame's own build (Linux ARM64, in the sniper SDK; Release, headset only)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/frame",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "VIB_BUILD_VIEWER": "ON",
+        "VIB_VR": "ON",
+        "VIB_FRAME": "ON",
+        "VIB_BUILD_TESTS": "OFF",
+        "VIB_BUILD_TOOLS": "OFF"
+      }
+    },
+    {
       "name": "package",
       "displayName": "The Windows download (Release, the C++ runtime linked in, no tests or tools)",
       "generator": "Ninja",
@@ -45,6 +59,10 @@
     {
       "name": "package",
       "configurePreset": "package"
+    },
+    {
+      "name": "frame",
+      "configurePreset": "frame"
     }
   ],
   "testPresets": [

@@ -44,6 +44,15 @@ TEST(default_controls_are_the_games_own) {
   CHECK(b.find(Device::VrControllers, Context::Play, vr_button::kX) == Control::Pit);
   CHECK(b.find(Device::VrControllers, Context::Menus, vr_button::kLeftTrigger) == Control::Back);
   CHECK(b.find(Device::VrControllers, Context::Menus, vr_button::kStickDown) == Control::Down);  // (the left stick)
+  // The Steam Frame's controllers (S.3): its d-pad moves the menus' cursor, its bumpers
+  // block and loop, View is the original's Start.
+  CHECK(b.find(Device::VrControllers, Context::Menus, vr_button::kDpadDown) == Control::Down);
+  CHECK(b.find(Device::VrControllers, Context::Menus, vr_button::kDpadRight) == Control::Right);
+  CHECK(b.find(Device::VrControllers, Context::Play, vr_button::kDpadUp) == Control::Pit);
+  CHECK(b.find(Device::VrControllers, Context::Play, vr_button::kLeftBumper) == Control::Block);
+  CHECK(b.find(Device::VrControllers, Context::Play, vr_button::kRightBumper) == Control::Loop);
+  CHECK(b.find(Device::VrControllers, Context::Play, vr_button::kView) == Control::QuitSong);
+  CHECK(b.find(Device::VrControllers, Context::Menus, vr_button::kRightBumper) == Control::ScrollUp);
   // Each control's own canonical form is what the defaults send (so nothing changes for
   // a player who never opens Controls).
   CHECK(canonical(Context::Play, Control::Block).pad == int(pad::kLeftShoulder));
@@ -79,16 +88,17 @@ TEST(setting_a_control_swaps_and_never_leaves_one_without_a_button) {
   CHECK(b.replace(P, Pl, Control::LineThicker, pad::kLeftShoulder).outcome == ControlBindings::Outcome::Done);
   CHECK(b.replace(P, Pl, Control::LineThinner, pad::kDpadUp).outcome == ControlBindings::Outcome::Done);
   CHECK(b.get(P, Pl, Control::Pit) == std::vector<std::uint32_t>{pad::kDpadDown});
-  // Add: taken from a control with several, refused from one with one; at most four.
+  // Add: taken from a control with several, refused from one with one; at most five.
   CHECK(b.add(P, Pl, Control::Pit, pad::kDpadUp).outcome == ControlBindings::Outcome::Refused);  // (Line width -'s only one)
   CHECK(b.add(P, Pl, Control::Pit, pad::kStart).outcome == ControlBindings::Outcome::Refused);
   CHECK(b.add(P, Pl, Control::Pit, pad::kWest).outcome == ControlBindings::Outcome::Done);
   CHECK(b.add(P, Pl, Control::Pit, pad::kEast).outcome == ControlBindings::Outcome::Done);
   CHECK(b.add(P, Pl, Control::Pit, pad::kGuide).outcome == ControlBindings::Outcome::Done);
-  CHECK(b.add(P, Pl, Control::Pit, pad::kMisc1).outcome == ControlBindings::Outcome::Full);
+  CHECK(b.add(P, Pl, Control::Pit, pad::kMisc1).outcome == ControlBindings::Outcome::Done);
+  CHECK(b.add(P, Pl, Control::Pit, 16).outcome == ControlBindings::Outcome::Full);  // (a paddle)
   // Remove: the last one goes, never the only one.
   CHECK(b.remove_last(P, Pl, Control::Pit).outcome == ControlBindings::Outcome::Done);
-  CHECK(!has(b.get(P, Pl, Control::Pit), pad::kGuide));
+  CHECK(!has(b.get(P, Pl, Control::Pit), pad::kMisc1));
   CHECK(b.remove_last(P, Pl, Control::Pause).outcome == ControlBindings::Outcome::Refused);
   CHECK(exclusive(b));
   // Reset: one device only.

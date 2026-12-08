@@ -12,6 +12,9 @@
 #include <windows.h>  // XR_KHR_win32_convert_performance_counter_time
 #include <unknwn.h>   // (IUnknown, which openxr_platform.h's Win32 part names)
 #define XR_USE_PLATFORM_WIN32
+#elif defined(__linux__)  // the Steam Frame's own SteamOS build (S.3), and Linux PCs
+#include <time.h>
+#define XR_USE_TIMESPEC  // as on Android: the runtime's clock against CLOCK_MONOTONIC
 #endif
 #define XR_USE_GRAPHICS_API_VULKAN
 #include <openxr/openxr.h>
@@ -215,7 +218,15 @@ class XrDisplay::Impl {
     std::printf("Passthrough %s\n", on ? "on" : "off");
   }
   void ask_refresh_rate(float hz) {
-    if (refresh_rates_) choose_refresh_rate(hz);
+    if (refresh_rates_ && !runtime_decides_) choose_refresh_rate(hz);
+  }
+  // The rate the runtime runs at, when it decides it (SteamVR); 0 when the game chooses.
+  float runtime_rate() {
+    if (!runtime_decides_) return 0;
+    float now = 0;
+    xr_function<PFN_xrGetDisplayRefreshRateFB>("xrGetDisplayRefreshRateFB")(session_, &now);
+    if (now <= 0 && timing_.period_ms > 0) now = float(1000.0 / timing_.period_ms);
+    return now;
   }
   const char* runtime_name() const { return runtime_name_.c_str(); }
   int height() const { return eyes_[0].height; }
@@ -314,11 +325,20 @@ class XrDisplay::Impl {
     std::vector<VkImageView> views;
     std::vector<VkFramebuffer> framebuffers;
   };
-  // A controller input (its number is its place in buttons_: vib/controls.h, vr_button).
+  // A controller input and the number it is sent as (vib/controls.h, vr_button).
   struct Button {
     XrAction action = XR_NULL_HANDLE;
+    std::uint32_t number = 0;
     bool down = false;
   };
+  // vib/controls.h's vr_button numbers (apps/common does not see vibcore's headers;
+  // keep them the same).
+  static constexpr std::uint32_t kLeftBumper = 15, kRightBumper = 16, kDpadUp = 17, kDpadDown = 18, kDpadLeft = 19,
+                                 kDpadRight = 20, kView = 21, kStickUp = 11;
+  // Steam Frame's controllers (S.3): their own OpenXR profile, offered through this
+  // extension. Without it SteamVR passes the Frame through as Touch, and its d-pad
+  // arrives as Touch's face buttons.
+  static constexpr const char* kFrameExtension = "XR_VALVE_frame_controller_interaction";
 
   void xr_check(XrResult r, const char* what) {
     if (XR_FAILED(r)) {
@@ -368,7 +388,7 @@ class XrDisplay::Impl {
       if (std::strcmp(e.extensionName, XR_EXT_USER_PRESENCE_EXTENSION_NAME) == 0) {
         exts.push_back(XR_EXT_USER_PRESENCE_EXTENSION_NAME);
         presence_ = true;
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(__linux__)
       } else if (std::strcmp(e.extensionName, XR_KHR_CONVERT_TIMESPEC_TIME_EXTENSION_NAME) == 0) {
         exts.push_back(XR_KHR_CONVERT_TIMESPEC_TIME_EXTENSION_NAME);
         time_conversion_ = true;
@@ -377,6 +397,9 @@ class XrDisplay::Impl {
         exts.push_back(XR_KHR_WIN32_CONVERT_PERFORMANCE_COUNTER_TIME_EXTENSION_NAME);
         time_conversion_ = true;
 #endif
+      } else if (std::strcmp(e.extensionName, kFrameExtension) == 0) {
+        exts.push_back(kFrameExtension);
+        frame_controllers_ = true;
       } else if (std::strcmp(e.extensionName, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME) == 0) {
         exts.push_back(XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME);
         refresh_rates_ = true;
@@ -405,7 +428,7 @@ class XrDisplay::Impl {
 #else
     if (XR_FAILED(r))
       throw std::runtime_error(
-          "no OpenXR runtime answered (is the headset connected, and Meta Quest Link or SteamVR set as the OpenXR runtime?)");
+          "no OpenXR runtime answered (is the headset connected, and Meta Quest Link or SteamVR set as the OpenXR runtime? On a Steam Frame: is SteamVR running?)");
 #endif
     XrInstanceProperties props{XR_TYPE_INSTANCE_PROPERTIES};
     xrGetInstanceProperties(instance_, &props);
@@ -537,7 +560,7 @@ class XrDisplay::Impl {
   XrTime now_xr() {
     if (!time_conversion_) return 0;
     XrTime t = 0;
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(__linux__)
     if (!convert_time_) convert_time_ = xr_function<PFN_xrVoidFunction>("xrConvertTimespecTimeToTimeKHR");
     const auto convert = reinterpret_cast<PFN_xrConvertTimespecTimeToTimeKHR>(convert_time_);
     timespec ts{};
@@ -591,6 +614,15 @@ class XrDisplay::Impl {
     if (XR_FAILED(enumerate(session_, 0, &n, nullptr)) || n == 0) return;
     std::vector<float> rates(n);
     if (XR_FAILED(enumerate(session_, n, &n, rates.data()))) return;
+    // SteamVR (the Steam Frame, S.3) lists only the rate it runs at now and refuses any
+    // other (session 8: 72, 90 and 144 asked for, all refused), so there the rate is
+    // Steam's setting: the game shows it (runtime_rate()) and never asks.
+    if (runtime_name_.find("SteamVR") != std::string::npos && rates.size() <= 1) {
+      runtime_decides_ = true;
+      rates_.clear();
+      std::printf("Headset refresh rate: %.0f Hz, set in Steam's settings\n", double(runtime_rate()));
+      return;
+    }
     rates_ = rates;
     // By default the highest up to 120 Hz: the Quest 3's own display tops out at 120,
     // though its runtime lists rates up to 207 (session 5). A rate asked for by name
@@ -842,19 +874,29 @@ class XrDisplay::Impl {
     // through the player's controls (Settings > Controls; ours: the owner's layout of
     // session 5, triggers block and loop, X / Y / left grip pit, A / B / right grip wave,
     // in the menus right trigger or A confirm, left trigger or B back).
-    auto button = [&](const char* name, const char* label) { return Button{action(name, label, XR_ACTION_TYPE_BOOLEAN_INPUT)}; };
+    auto button = [&](const char* name, const char* label, std::uint32_t number) {
+      return Button{action(name, label, XR_ACTION_TYPE_BOOLEAN_INPUT), number};
+    };
     buttons_ = {
-        button("left_trigger", "Left trigger"),        // 0
-        button("right_trigger", "Right trigger"),      // 1
-        button("left_grip", "Left grip"),              // 2
-        button("right_grip", "Right grip"),            // 3
-        button("x", "X"),                              // 4
-        button("y", "Y"),                              // 5
-        button("a", "A"),                              // 6
-        button("b", "B"),                              // 7
-        button("menu", "Menu"),                        // 8
-        button("left_stick_click", "Left stick click"),    // 9
-        button("right_stick_click", "Right stick click"),  // 10
+        button("left_trigger", "Left trigger", 0),
+        button("right_trigger", "Right trigger", 1),
+        button("left_grip", "Left grip", 2),
+        button("right_grip", "Right grip", 3),
+        button("x", "X", 4),
+        button("y", "Y", 5),
+        button("a", "A", 6),
+        button("b", "B", 7),
+        button("menu", "Menu", 8),
+        button("left_stick_click", "Left stick click", 9),
+        button("right_stick_click", "Right stick click", 10),
+        // (11-14: the left stick's directions, below.) The Steam Frame's own (S.3):
+        button("left_bumper", "Left bumper", kLeftBumper),    // 11
+        button("right_bumper", "Right bumper", kRightBumper),  // 12
+        button("dpad_up", "D-pad up", kDpadUp),                // 13
+        button("dpad_down", "D-pad down", kDpadDown),          // 14
+        button("dpad_left", "D-pad left", kDpadLeft),          // 15
+        button("dpad_right", "D-pad right", kDpadRight),       // 16
+        button("view", "View", kView),                         // 17
     };
     haptic_left_ = action("haptic_left", "Left buzz", XR_ACTION_TYPE_VIBRATION_OUTPUT);
     haptic_right_ = action("haptic_right", "Right buzz", XR_ACTION_TYPE_VIBRATION_OUTPUT);
@@ -893,6 +935,40 @@ class XrDisplay::Impl {
     sb.suggestedBindings = simple.data();
     sb.countSuggestedBindings = std::uint32_t(simple.size());
     xr_check(xrSuggestInteractionProfileBindings(instance_, &sb), "xrSuggestInteractionProfileBindings (simple)");
+    if (frame_controllers_) {
+      // The Steam Frame's controllers: a gamepad split in two. Left: d-pad, View, bumper,
+      // trigger, grip, stick. Right: A B X Y, Menu, bumper, trigger, grip, stick. Its X and
+      // Y (right hand) and Menu (right hand) send the same numbers as Touch's.
+      std::vector<XrActionSuggestedBinding> frame = {
+          {buttons_[0].action, path("/user/hand/left/input/trigger/value")},
+          {buttons_[1].action, path("/user/hand/right/input/trigger/value")},
+          {buttons_[2].action, path("/user/hand/left/input/squeeze/value")},
+          {buttons_[3].action, path("/user/hand/right/input/squeeze/value")},
+          {buttons_[4].action, path("/user/hand/right/input/x/click")},
+          {buttons_[5].action, path("/user/hand/right/input/y/click")},
+          {buttons_[6].action, path("/user/hand/right/input/a/click")},
+          {buttons_[7].action, path("/user/hand/right/input/b/click")},
+          {buttons_[8].action, path("/user/hand/right/input/menu/click")},
+          {buttons_[9].action, path("/user/hand/left/input/thumbstick/click")},
+          {buttons_[10].action, path("/user/hand/right/input/thumbstick/click")},
+          {buttons_[11].action, path("/user/hand/left/input/bumper/click")},
+          {buttons_[12].action, path("/user/hand/right/input/bumper/click")},
+          {buttons_[13].action, path("/user/hand/left/input/dpad_up/click")},
+          {buttons_[14].action, path("/user/hand/left/input/dpad_down/click")},
+          {buttons_[15].action, path("/user/hand/left/input/dpad_left/click")},
+          {buttons_[16].action, path("/user/hand/left/input/dpad_right/click")},
+          {buttons_[17].action, path("/user/hand/left/input/view/click")},
+          {left_stick_, path("/user/hand/left/input/thumbstick")},
+          {right_stick_, path("/user/hand/right/input/thumbstick")},
+          {haptic_left_, path("/user/hand/left/output/haptic")},
+          {haptic_right_, path("/user/hand/right/output/haptic")},
+      };
+      sb.interactionProfile = path("/interaction_profiles/valve/frame_controller_valve");
+      sb.suggestedBindings = frame.data();
+      sb.countSuggestedBindings = std::uint32_t(frame.size());
+      const XrResult r = xrSuggestInteractionProfileBindings(instance_, &sb);
+      std::printf("Steam Frame controllers: %s\n", XR_FAILED(r) ? "the runtime refused our layout (they act as Touch)" : "own layout (d-pad, bumpers, View)");
+    }
 
     XrSessionActionSetsAttachInfo attach{XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO};
     attach.countActionSets = 1;
@@ -935,7 +1011,7 @@ class XrDisplay::Impl {
       XrActionStateBoolean st{XR_TYPE_ACTION_STATE_BOOLEAN};
       if (XR_FAILED(xrGetActionStateBoolean(session_, &gi, &st))) continue;
       const bool down = st.isActive && st.currentState;
-      if (down != b.down) push_button(int(i), down, when(st.lastChangeTime));  // (the game maps it: Settings > Controls)
+      if (down != b.down) push_button(int(b.number), down, when(st.lastChangeTime));  // (the game maps it: Settings > Controls)
       b.down = down;
     }
     auto stick = [&](XrAction a) {
@@ -955,7 +1031,7 @@ class XrDisplay::Impl {
     const float values[4] = {left_.y, -left_.y, -left_.x, left_.x};
     for (int i = 0; i < 4; ++i) {
       const bool down = nav && (stick_down_[i] ? values[i] > 0.4f : values[i] > 0.7f);
-      if (down != stick_down_[i]) push_button(int(buttons_.size()) + i, down);
+      if (down != stick_down_[i]) push_button(int(kStickUp) + i, down);
       stick_down_[i] = down;
     }
   }
@@ -1139,6 +1215,8 @@ class XrDisplay::Impl {
   // player however long the game ran before they put it on.
   bool recentre_ = true;
   std::uint64_t recentre_at_ns_ = 0;
+  bool frame_controllers_ = false;  // XR_VALVE_frame_controller_interaction (Steam Frame)
+  bool runtime_decides_ = false;    // the refresh rate is the runtime's setting (SteamVR)
   bool presence_ = false, refresh_rates_ = false, passthrough_ext_ = false, time_conversion_ = false;
   double lead_ms_ = 0;  // predicted display time minus the start of draw(), smoothed
   int lead_frames_ = 0;
@@ -1194,6 +1272,7 @@ float XrDisplay::zoom() const { return impl_->zoom(); }
 void XrDisplay::set_zoom(float z) { impl_->set_zoom(z); }
 std::vector<float> XrDisplay::refresh_rates() const { return impl_->rates(); }
 void XrDisplay::set_refresh_rate(float hz) { impl_->ask_refresh_rate(hz); }
+float XrDisplay::runtime_refresh_rate() const { return impl_->runtime_rate(); }
 void XrDisplay::set_input_mode(InputMode mode) { impl_->set_mode(mode); }
 bool XrDisplay::passthrough_available() const { return impl_->passthrough_available(); }
 void XrDisplay::set_passthrough(bool on) { impl_->set_passthrough(on); }

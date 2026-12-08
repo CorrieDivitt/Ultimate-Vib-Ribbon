@@ -12,7 +12,12 @@ if(ANDROID)
   find_program(VIB_GLSLC glslc PATHS ${vib_ndk_shader_tools} NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH REQUIRED)
 else()
   find_package(Vulkan REQUIRED)
-  find_program(VIB_GLSLC glslc HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin" REQUIRED)
+  # The Steam Frame's build (S.3) runs in Valve's sniper SDK, which has no glslc: there
+  # the shaders come compiled already (glslc -mfmt=c, by tools/package/build-frame.sh's caller).
+  set(VIB_SHADER_INC_DIR "" CACHE PATH "Folder with line.vert.inc and line.frag.inc already compiled (glslc -mfmt=c); empty: compile them with glslc")
+  if(NOT VIB_SHADER_INC_DIR)
+    find_program(VIB_GLSLC glslc HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin" REQUIRED)
+  endif()
 endif()
 
 include(FetchContent)
@@ -42,10 +47,14 @@ set(shader_incs)
 foreach(name line.vert line.frag)
   set(src "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${name}")
   set(inc "${shader_out}/${name}.inc")
-  add_custom_command(OUTPUT "${inc}"
-    COMMAND "${VIB_GLSLC}" -mfmt=c -o "${inc}" "${src}"
-    DEPENDS "${src}" VERBATIM
-    COMMENT "Compiling shader ${name}")
+  if(VIB_SHADER_INC_DIR)
+    configure_file("${VIB_SHADER_INC_DIR}/${name}.inc" "${inc}" COPYONLY)
+  else()
+    add_custom_command(OUTPUT "${inc}"
+      COMMAND "${VIB_GLSLC}" -mfmt=c -o "${inc}" "${src}"
+      DEPENDS "${src}" VERBATIM
+      COMMENT "Compiling shader ${name}")
+  endif()
   list(APPEND shader_incs "${inc}")
 endforeach()
 

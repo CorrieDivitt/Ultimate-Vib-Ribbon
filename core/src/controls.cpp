@@ -137,20 +137,28 @@ ControlBindings::ControlBindings() {
   // Touch controllers (owner's layout, session 5): triggers block and loop, X / Y / left
   // grip pit, A / B / right grip wave; in the menus right trigger or A confirm, left
   // trigger or B back. The left stick moves the menus' cursor (not a button).
-  set(V, Pl, K::Block, {v::kLeftTrigger});
-  set(V, Pl, K::Pit, {v::kLeftGrip, v::kX, v::kY});
-  set(V, Pl, K::Loop, {v::kRightTrigger});
+  // The Steam Frame's controllers (S.3) add a gamepad's: bumpers block and loop, d-pad up
+  // or down pit, left or right the wobble, View the original's Start; in the menus the
+  // d-pad moves and the bumpers change the scroll speed.
+  set(V, Pl, K::Block, {v::kLeftTrigger, v::kLeftBumper});
+  set(V, Pl, K::Pit, {v::kLeftGrip, v::kX, v::kY, v::kDpadUp, v::kDpadDown});
+  set(V, Pl, K::Loop, {v::kRightTrigger, v::kRightBumper});
   set(V, Pl, K::Wave, {v::kRightGrip, v::kA, v::kB});
   set(V, Pl, K::Pause, {v::kMenu});
+  set(V, Pl, K::QuitSong, {v::kView});
   set(V, Pl, K::Overlay, {v::kLeftStick});
   set(V, Pl, K::Recenter, {v::kRightStick});
-  set(V, M, K::Up, {v::kStickUp});
-  set(V, M, K::Down, {v::kStickDown});
-  set(V, M, K::Left, {v::kStickLeft});
-  set(V, M, K::Right, {v::kStickRight});
+  set(V, Pl, K::WobbleDown, {v::kDpadLeft});
+  set(V, Pl, K::WobbleUp, {v::kDpadRight});
+  set(V, M, K::Up, {v::kStickUp, v::kDpadUp});
+  set(V, M, K::Down, {v::kStickDown, v::kDpadDown});
+  set(V, M, K::Left, {v::kStickLeft, v::kDpadLeft});
+  set(V, M, K::Right, {v::kStickRight, v::kDpadRight});
   set(V, M, K::Confirm, {v::kRightTrigger, v::kA});
   set(V, M, K::Back, {v::kLeftTrigger, v::kB});
   set(V, M, K::Options, {v::kMenu});
+  set(V, M, K::ScrollUp, {v::kRightBumper});
+  set(V, M, K::ScrollDown, {v::kLeftBumper});
   set(V, M, K::Overlay, {v::kLeftStick});
   set(V, M, K::Recenter, {v::kRightStick});
 }

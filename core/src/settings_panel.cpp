@@ -106,6 +106,8 @@ const char* const kTouchStyles[kLanguages][2] = {
 const char* const kDesktop[kLanguages] = {"Desktop", "Desktop", "Escritorio", "Bureau", "Desktop"};
 const char* const kFill[kLanguages] = {"Füllen", "Fill", "Llenar", "Remplir", "Riempi"};
 constexpr int kFrameLimits[] = {0, 30, 60, 90, 120, 144, 165, 240, 360};
+const char* const kSetInSteam[kLanguages] = {"(in Steam einstellen)", "(set in Steam settings)", "(se ajusta en Steam)",
+                                             "(réglée dans Steam)", "(si imposta in Steam)"};
 const char* const kDetailed[kLanguages] = {"Ausführlich", "Detailed", "Detallado", "Détaillé", "Dettagliato"};
 
 // A colour item's slot (vib/colours.h), or -1.
@@ -309,6 +311,10 @@ std::string SettingsPanel::value(Item item, const Options& o, bool vr) const {
     case Item::OriginalLook: return {};
     case Item::RestoreLook: return look_backup_ ? std::string() : std::string("-");
     case Item::RefreshRate:
+      if (runtime_refresh_) {  // (Steam Frame: Steam's setting)
+        std::snprintf(buf, sizeof buf, "%d Hz ", runtime_refresh_());
+        return buf + to_font_text(kSetInSteam[l]);
+      }
       if (o.vr_refresh_hz <= 0) return "Auto";
       std::snprintf(buf, sizeof buf, "%d Hz", o.vr_refresh_hz);
       break;
@@ -437,6 +443,7 @@ bool SettingsPanel::change(Item item, int d, Options& o, bool vr) {
       return o.glow != before;
     }
     case Item::RefreshRate: {  // Auto, then each rate the headset offers, round either way
+      if (runtime_refresh_) return false;  // (set in Steam's settings)
       std::vector<int> stops = {0};
       for (const int r : refresh_rates_)
         if (r > 0) stops.push_back(r);
@@ -920,9 +927,16 @@ Hud::Layer SettingsPanel::draw(const Options& o, bool vr, std::uint32_t seed) {
     const bool at = active_ && i == cursor_;
     const float y = top + row_height * float(r);
     const Rgb* colour = at ? nullptr : &dim;
-    write(label(item, vr), label_x_, y, 1.0f, colour, 4, layer.lines);
+    const std::string name = label(item, vr);
+    write(name, label_x_, y, 1.0f, colour, 4, layer.lines);
     const std::string v = value(item, o, vr);
-    if (!v.empty()) write(v, value_right_ - text_width(v, 1.0f), y, 1.0f, colour, 4, layer.lines);
+    if (!v.empty()) {
+      // A value too long to sit beside its label ("144 Hz (set in Steam settings)" on the
+      // menus' settings screen) is drawn a little smaller, down to kMinValueScale.
+      const float room = value_right_ - label_x_ - text_width(name, 1.0f) - 72.0f;
+      const float scale = std::clamp(room / std::max(text_width(v, 1.0f), 1.0f), kMinValueScale, 1.0f);
+      write(v, value_right_ - text_width(v, scale), y, scale, colour, 4, layer.lines);
+    }
     if (at) {  // our cursor: a chevron before the label
       SceneLine a, b;
       a.a = at_size(label_x_ - 190.0f, y - 50.0f), a.b = at_size(label_x_ - 120.0f, y);

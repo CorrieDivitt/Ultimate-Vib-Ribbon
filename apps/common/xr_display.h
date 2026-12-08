@@ -36,6 +36,7 @@ class XrDisplay : public Display {
   FrameTiming timing() const override;
   std::vector<float> refresh_rates() const override;
   void set_refresh_rate(float hz) override;
+  float runtime_refresh_rate() const override;
   void set_input_mode(InputMode mode) override;
   ControllerSticks controller_sticks() const override;
   bool passthrough_available() const override;

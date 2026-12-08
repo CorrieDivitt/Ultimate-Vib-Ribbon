@@ -1037,6 +1037,14 @@ TEST(disc_sces02873_settings_panel) {
         rr.vr_refresh_hz = 90;
         CHECK(p.value(I::RefreshRate, rr, true) == "90 Hz");
         p.set_refresh_rates({});
+        // Steam Frame: SteamVR sets the rate; the row shows it and where to change it.
+        int steam_hz = 120;
+        p.set_runtime_refresh([&] { return steam_hz; });
+        CHECK(p.value(I::RefreshRate, rr, true) == "120 Hz (set in Steam settings)");
+        CHECK(p.tick(next_rate, 2.0, rr, true) == A::None && rr.vr_refresh_hz == 90);
+        steam_hz = 144;  // (changed in Steam while the game runs)
+        CHECK(p.value(I::RefreshRate, rr, true) == "144 Hz (set in Steam settings)");
+        p.set_runtime_refresh({});
       }
       // Classic screen (headset): off, then on; its size in half metres, 1.5 to 8 m.
       {
@@ -1301,8 +1309,12 @@ TEST(disc_sces02873_settings_labels_with_defaults_fit_beside_their_values) {
     for (const bool vr : {false, true})
       for (const I item : all)
         for (const bool at_longest : {true, false}) {
+          if (at_longest) p.set_runtime_refresh([] { return 144; });  // (Steam Frame: "144 Hz (set in Steam settings)")
+          else p.set_runtime_refresh({});
           const Options use = at_longest ? longest : Options{};
-          const float needed = p.text_width(p.label(item, vr)) + 72.0f + p.text_width(p.value(item, use, vr));
+          // (The Steam Frame's "144 Hz (set in Steam settings)" may shrink a little to fit.)
+          const float value_scale = item == I::RefreshRate ? SettingsPanel::kMinValueScale : 1.0f;
+          const float needed = p.text_width(p.label(item, vr)) + 72.0f + value_scale * p.text_width(p.value(item, use, vr));
           if (needed > 2900.0f) std::printf("    too wide: language %d, %s | %s (%.0f)\n", language, p.label(item, vr).c_str(), p.value(item, use, vr).c_str(), double(needed));
           CHECK(needed <= 2900.0f);
           CHECK(p.label(item, vr).find('?') == std::string::npos);

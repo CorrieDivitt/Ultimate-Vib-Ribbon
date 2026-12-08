@@ -63,6 +63,32 @@ if (!new File(sdlJava, 'org/libsdl/app/SDLActivity.java').exists()) {
     }
 }
 
+// Steam Frame (S.3): Lepton, the Frame's Android container, publishes no clipboard
+// service, and SDL's SDLClipboardHandler calls a method on it while the activity is
+// created, so the app crashed before our code ran. Patch SDL's copy (once; marked)
+// so a missing clipboard is simply empty. Quest and phones are unaffected.
+def sdlActivityFile = new File(sdlJava, 'org/libsdl/app/SDLActivity.java')
+def sdlSource = sdlActivityFile.getText('UTF-8')
+if (!sdlSource.contains('VIB: no clipboard service')) {
+    def patches = [
+        ['CLIPBOARD_SERVICE);\n       mClipMgr.addPrimaryClipChangedListener(this);',
+         'CLIPBOARD_SERVICE);\n       if (mClipMgr != null) mClipMgr.addPrimaryClipChangedListener(this);  // VIB: no clipboard service (Steam Frame)'],
+        ['    public boolean clipboardHasText() {\n',
+         '    public boolean clipboardHasText() {\n        if (mClipMgr == null) return false;\n'],
+        ['    public String clipboardGetText() {\n',
+         '    public String clipboardGetText() {\n        if (mClipMgr == null) return null;\n'],
+        ['    public void clipboardSetText(String string) {\n',
+         '    public void clipboardSetText(String string) {\n        if (mClipMgr == null) return;\n'],
+    ]
+    patches.each { p ->
+        if (!sdlSource.contains(p[0]))
+            throw new GradleException("SDL's SDLActivity.java changed; the clipboard patch in app/build.gradle needs updating")
+        sdlSource = sdlSource.replace(p[0], p[1])
+    }
+    sdlActivityFile.write(sdlSource, 'UTF-8')
+    logger.lifecycle('Patched SDL clipboard handler for devices without a clipboard service')
+}
+
 android {
     namespace = 'io.github.corriedivitt.vibribbonvr'
     compileSdk = 35

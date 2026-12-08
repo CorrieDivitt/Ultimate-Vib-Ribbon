@@ -31,6 +31,18 @@ if(TARGET vib_xr)
   target_link_libraries(vibplay PRIVATE vib_xr)  # vibplay --vr
 endif()
 
+# The Steam Frame's own build (S.3): a native Linux ARM64 program, always in the headset,
+# its disc in the game's folder (no file dialog in a headset). The frame preset builds it
+# (inside Valve's Steam Linux Runtime 3.0 "sniper" SDK, as CI does).
+option(VIB_FRAME "Build the Steam Frame's native SteamOS game (Linux, headset only)" OFF)
+if(VIB_FRAME)
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID OR NOT TARGET vib_xr)
+    message(FATAL_ERROR "VIB_FRAME is the Linux headset build: it needs Linux and VIB_VR")
+  endif()
+  target_compile_definitions(vibplay PRIVATE VIB_FRAME=1 VIB_DEFAULT_VR)
+  set_target_properties(vibplay PROPERTIES OUTPUT_NAME "vib-ribbon-vr")
+endif()
+
 # The download (task 4.16 I): two Windows programs from the same code, with no console
 # window: "Vib-Ribbon" (the monitor) and "Vib-Ribbon VR" (the headset; --flat for the
 # monitor). The package preset also links the C++ runtime in, so nothing else is needed.

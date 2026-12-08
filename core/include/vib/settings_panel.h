@@ -10,6 +10,7 @@
 // letter); to_font_text() turns ordinary UTF-8 into that form.
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <optional>
 #include <vector>
@@ -119,6 +120,9 @@ class SettingsPanel {
   // The refresh rates the headset offers (whole Hz), for the Refresh rate item; with
   // none it only shows Auto.
   void set_refresh_rates(std::vector<int> rates) { refresh_rates_ = std::move(rates); }
+  // When the headset's runtime sets the rate (SteamVR, Steam Frame): asked each time the
+  // row is drawn; the row then shows that rate "(set in Steam settings)" and cannot change.
+  void set_runtime_refresh(std::function<int()> rate) { runtime_refresh_ = std::move(rate); }
   // Whether the headset can show the room: Background then has Passthrough after its colours.
   void set_passthrough_available(bool available) { passthrough_ = available; }
   // The monitor's fullscreen modes (largest first), for the Resolution item; it always
@@ -239,6 +243,10 @@ class SettingsPanel {
   bool active_ = true;
   bool wraps_ = true;
   std::vector<int> refresh_rates_;
+  std::function<int()> runtime_refresh_;
+ public:
+  static constexpr float kMinValueScale = 0.85f;  // (a long value shrinks to fit beside its label, no further)
+ private:
   std::vector<DisplayMode> display_modes_;
   bool passthrough_ = false;
   std::optional<Options> look_backup_;  // (this run's, from Original look)

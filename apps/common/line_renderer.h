@@ -114,6 +114,9 @@ class Display {
   // for one (0: the highest up to 120 Hz). Takes effect a frame or so later.
   virtual std::vector<float> refresh_rates() const { return {}; }
   virtual void set_refresh_rate(float) {}
+  // When the headset's runtime sets the rate itself (SteamVR on the Steam Frame: in
+  // Steam's settings), the rate it runs at now; 0 when the game chooses it.
+  virtual float runtime_refresh_rate() const { return 0; }
   // Whether the game is in play or in the menus, every frame: a headset's controllers'
   // left stick moves the menus' cursor (in play the game reads it for the view).
   enum class InputMode { Menus, Play };

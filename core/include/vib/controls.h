@@ -69,12 +69,16 @@ constexpr std::uint32_t kReturn = 0x0d, kEscape = 0x1b, kBackspace = 0x08, kTab 
                         kHome = 0x4000004a, kPageUp = 0x4000004b, kPageDown = 0x4000004e, kRight = 0x4000004f,
                         kLeft = 0x40000050, kDown = 0x40000051, kUp = 0x40000052;
 }  // namespace key
-// A headset's controllers (Quest Touch): the inputs XrDisplay reads, by number.
+// A headset's controllers (Quest Touch, Steam Frame): the inputs XrDisplay reads, by number.
 namespace vr_button {
 constexpr std::uint32_t kLeftTrigger = 0, kRightTrigger = 1, kLeftGrip = 2, kRightGrip = 3, kX = 4, kY = 5, kA = 6, kB = 7,
                         kMenu = 8, kLeftStick = 9, kRightStick = 10,
                         // The left stick pushed up, down, left, right (sent in the menus only).
-                        kStickUp = 11, kStickDown = 12, kStickLeft = 13, kStickRight = 14, kCount = 15;
+                        kStickUp = 11, kStickDown = 12, kStickLeft = 13, kStickRight = 14,
+                        // The Steam Frame's controllers only (S.3): bumpers, the left hand's
+                        // d-pad and View. (Its X, Y and Menu are on the right hand; numbers as Touch's.)
+                        kLeftBumper = 15, kRightBumper = 16, kDpadUp = 17, kDpadDown = 18, kDpadLeft = 19,
+                        kDpadRight = 20, kView = 21, kCount = 22;
 }  // namespace vr_button
 
 // What the game's own code reacts to for a control in a context: a gamepad button
@@ -105,7 +109,7 @@ class ControlBindings {
     Control other = Control::Block;  // the control that lost the button (Done), or would be left with none (Refused)
     bool swapped = false;            // (Done) the other took this control's old buttons
   };
-  static constexpr std::size_t kMaxButtons = 4;
+  static constexpr std::size_t kMaxButtons = 5;
   // The button becomes this control's only one; a control that had it takes this one's
   // old buttons (refused if this one had none, and that one would be left with none).
   Result replace(Device d, Context c, Control k, std::uint32_t button);

@@ -70,8 +70,8 @@ const char* const kSwapped[kLanguages] = {"Getauscht: %s jetzt %s", "Swapped: %s
 const char* const kTaken[kLanguages] = {"Von %s genommen", "Taken from %s", "Quitado de %s", "Retiré de %s", "Tolto a %s"};
 const char* const kRefused[kLanguages] = {"Einzige Taste für %s", "Only button for %s", "Único botón de %s",
                                           "Seul bouton pour %s", "Unico tasto per %s"};
-const char* const kFull[kLanguages] = {"Höchstens 4 Tasten", "Up to 4 buttons", "Máximo 4 botones", "4 boutons au plus",
-                                       "Al massimo 4 tasti"};
+const char* const kFull[kLanguages] = {"Höchstens 5 Tasten", "Up to 5 buttons", "Máximo 5 botones", "5 boutons au plus",
+                                       "Al massimo 5 tasti"};
 const char* const kResetDone[kLanguages] = {"Zurückgesetzt", "Reset", "Restablecido", "Réinitialisé", "Ripristinato"};
 const char* const kNothing[kLanguages] = {"Nichts gedrückt", "Nothing pressed", "Nada pulsado", "Rien appuyé",
                                           "Niente premuto"};
@@ -144,6 +144,13 @@ std::string ControlsScreen::button_name(Device d, std::uint32_t b) const {
       case vr_button::kStickDown: return "L stick " + std::string(kControlNames[l][int(Control::Down)]);
       case vr_button::kStickLeft: return "L stick " + std::string(kControlNames[l][int(Control::Left)]);
       case vr_button::kStickRight: return "L stick " + std::string(kControlNames[l][int(Control::Right)]);
+      case vr_button::kLeftBumper: return "LB";
+      case vr_button::kRightBumper: return "RB";
+      case vr_button::kDpadUp: return "D-pad " + std::string(kControlNames[l][int(Control::Up)]);
+      case vr_button::kDpadDown: return "D-pad " + std::string(kControlNames[l][int(Control::Down)]);
+      case vr_button::kDpadLeft: return "D-pad " + std::string(kControlNames[l][int(Control::Left)]);
+      case vr_button::kDpadRight: return "D-pad " + std::string(kControlNames[l][int(Control::Right)]);
+      case vr_button::kView: return "View";
       default: return "?";
     }
   }
