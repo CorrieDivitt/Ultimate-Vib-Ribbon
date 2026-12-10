@@ -10,9 +10,9 @@ This is an unofficial project, not affiliated with Sony Interactive Entertainmen
 
 | Version | Runs on | Download | State |
 |---|---|---|---|
-| Vib-Ribbon VR | PC VR through OpenXR: Meta Quest Link, Virtual Desktop, SteamVR | Windows zip | 1.1 |
-| Vib-Ribbon | Windows, on a monitor | Windows zip (the same one) | 1.1 |
-| Vib-Ribbon VR for Quest | Meta Quest 3, standalone (no PC needed to play) | Quest APK, sideloaded | 1.1 |
+| Vib-Ribbon VR | PC VR through OpenXR: Meta Quest Link, Virtual Desktop, SteamVR | Windows zip | 1.2 |
+| Vib-Ribbon | Windows, on a monitor | Windows zip (the same one) | 1.2 |
+| Vib-Ribbon VR for Quest | Meta Quest 3, standalone (no PC needed to play) | Quest APK, sideloaded | 1.2 |
 | Vib-Ribbon for Android | Android phones and tablets, sideways, touch buttons or a gamepad | Android APK | **Experimental: feedback welcome** |
 
 Downloads are on the [Releases](../../releases) page. What changed is in the [release notes](docs/RELEASE_NOTES.md).
@@ -34,7 +34,7 @@ Nothing of the game is in this repository or in the downloads: no code, pictures
 - **Options menu on every screen:** Start on a gamepad, P or Tab on the keyboard, the menu button on Touch controllers, or the on-screen button on a phone. In a song it pauses. Every setting shows the original game's value in brackets, so the original is always one glance away.
 - **Your own controls** (Options > Controls): give any action any button, separately for the gamepad, the keyboard and VR controllers, in songs and in the menus; on a phone, move each action to another of the four touch buttons. Setting a button another action had as its only one swaps them, so nothing is ever left without a button.
 - **Exit** is on the title menu (B jumps to it).
-- **Your own music** becomes courses, as the original does with audio CDs: pick tracks, play all of them, or in order; speed courses too.
+- **Your own music** becomes courses, as the original does with audio CDs: pick tracks, play all of them, or in order; speed courses too. File and folder names in Japanese show as they are: kana in the disc's own Japanese font, kanji drawn from KanjiVG's strokes.
 
 ## Features
 
@@ -140,7 +140,7 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 
 ## Licence
 
-The code in this repository is MIT licensed (see `LICENSE`). That covers only what is written here; it grants nothing over Vib-Ribbon itself. The libraries the game is built from, and their licences, are listed in `docs/notices/THIRD_PARTY_NOTICES.txt`, which ships with every download.
+The code in this repository is MIT licensed (see `LICENSE`). That covers only what is written here; it grants nothing over Vib-Ribbon itself. The libraries the game is built from, and their licences, are listed in `docs/notices/THIRD_PARTY_NOTICES.txt`, which ships with every download. One data file is not MIT: the kanji strokes in `core/data/kanji` are adapted from KanjiVG and carry its licence, CC BY-SA 3.0 (see the README there).
 
 ## Credits
 

@@ -52,7 +52,7 @@ adb install app\build\outputs\apk\quest\release\app-quest-release.apk
 
 ## Before going public
 
-Checked for 1.0 (task 6.10, every commit in the history): no game files (no disc images, PAK, TMD, sound or text files from the disc), no large blobs (the largest are HANDOFF.md and main.cpp), no byte or number tables copied from the game, no keys or passwords; the only binary files are our own icons, the Gradle wrapper and the licence. The `.gitignore` keeps game data, reference recordings (`*.jsonl`) and signing keys out. Every commit is authored as Claude <noreply@anthropic.com>, so no personal e-mail address is published.
+Checked for 1.0 (task 6.10, every commit in the history): no game files (no disc images, PAK, TMD, sound or text files from the disc), no large blobs (the largest are HANDOFF.md and main.cpp), no byte or number tables copied from the game, no keys or passwords; the only binary files are our own icons, the Gradle wrapper and the licence. Since 1.2.0 there is one more: `core/data/kanji/kanji_strokes.bin`, our kanji strokes adapted from KanjiVG (CC BY-SA 3.0, credited in THIRD_PARTY_NOTICES and the README), not game data; `.gitignore` lets that one `.bin` in. The `.gitignore` keeps game data, reference recordings (`*.jsonl`) and signing keys out. Every commit is authored as Claude <noreply@anthropic.com>, so no personal e-mail address is published.
 
 ## The release
 

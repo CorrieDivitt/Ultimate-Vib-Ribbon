@@ -2,6 +2,26 @@
 
 What changed in each release.
 
+## 1.2.0 (2026-12-10): Japanese names
+
+Downloads (same as 1.1, new version numbers):
+
+- **Windows, monitor and PC VR**: `Ultimate-Vib-Ribbon-Windows-1.2.0.zip`
+- **Meta Quest 3**: `Vib-Ribbon-VR-Quest-1.2.0.zip`
+- **Android phones and tablets**, **experimental, feedback welcome**: `Vib-Ribbon-Android-1.2.0-experimental.zip`
+
+New:
+
+- **Japanese file and folder names in your own music.** They used to show as `????`. Katakana now show in the Japanese font from your own disc (the one the original's Japanese text uses), hiragana as the matching katakana (that font has no hiragana), and kanji as lines drawn from KanjiVG's stroke data (6,702 kanji, built into the game). Japanese punctuation and full-width letters show too. Thanks to the player who reported it.
+
+Changed:
+
+- Long dashes, minus signs, the wave dash (〜) and curly apostrophes (’) in names show as - and ' instead of ?.
+- With SteamVR, the refresh rate option shows the rate set in Steam's settings, since SteamVR does not let games change it.
+- Early Steam Frame work: the Quest APK starts on the Frame and uses the Frame's own controllers. The Frame is not supported yet; a proper version comes later.
+
+Your settings and high scores carry over. The Quest and Android APKs install over 1.1 (same signing key).
+
 ## 1.1.0 (2026-12-07): your own controls
 
 Downloads (same as 1.0, new version numbers):
