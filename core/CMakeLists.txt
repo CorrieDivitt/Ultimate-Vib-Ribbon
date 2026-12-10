@@ -26,6 +26,19 @@ add_library(vibcore STATIC
   src/perf_overlay.cpp
   src/controls.cpp
   src/controls_screen.cpp
+  src/kanji.cpp
+  ${CMAKE_CURRENT_BINARY_DIR}/kanji_strokes_data.cpp
 )
 target_include_directories(vibcore PUBLIC include)
+
+# The kanji strokes (data/kanji, from KanjiVG: CC BY-SA 3.0, see its README), built
+# into the program so every version has them without shipping a file.
+add_custom_command(
+  OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/kanji_strokes_data.cpp
+  COMMAND ${CMAKE_COMMAND} -DIN=${CMAKE_CURRENT_SOURCE_DIR}/data/kanji/kanji_strokes.bin
+          -DOUT=${CMAKE_CURRENT_BINARY_DIR}/kanji_strokes_data.cpp -DNAME=kKanjiStrokes
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/data/kanji/kanji_strokes.bin ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+  COMMENT "Building the kanji strokes into the program"
+  VERBATIM)
 target_link_libraries(vibcore PRIVATE vib_warnings)

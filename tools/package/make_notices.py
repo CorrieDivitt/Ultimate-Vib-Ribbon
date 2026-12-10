@@ -46,6 +46,7 @@ Vib-Ribbon, Vib-Ribbon VR     dr_libs (dr_mp3, dr_flac), commit e381981 Unlicens
                               Khronos OpenXR loader 1.1.65              Apache-2.0 (some files Apache-2.0 OR MIT)
                               JsonCpp (inside the OpenXR loader)        Public domain / MIT
                               Vulkan headers (compiled in, not shipped) Apache-2.0 OR MIT
+                              KanjiVG kanji strokes (built in)          CC BY-SA 3.0
 Vib-Ribbon Launcher           Dear ImGui 1.92.9b                        MIT
 Quest 3 APK (Android)         the above but Dear ImGui, plus:
                               SDL's Android Java code                   Zlib
@@ -59,6 +60,15 @@ def section(title, body):
     parts.append("\n" + "=" * 78 + "\n" + title + "\n" + "=" * 78 + "\n\n" + body)
 
 section("SDL 3 (Zlib licence)", text(sdl / "LICENSE.txt"))
+section("KanjiVG kanji strokes (Creative Commons Attribution-Share Alike 3.0)",
+        "The kanji drawn in music file and folder names are made from KanjiVG\n"
+        "(https://kanjivg.tagaini.net), copyright (c) 2009-2026 Ulrich Apel, released under the\n"
+        "Creative Commons Attribution-Share Alike 3.0 licence:\n"
+        "https://creativecommons.org/licenses/by-sa/3.0/\n\n"
+        "Changes: only the main form of each kanji is kept, and each stroke's curves are\n"
+        "flattened and thinned to a few straight lines. The adapted strokes (the file\n"
+        "core/data/kanji/kanji_strokes.bin in the source repository, built into the programs)\n"
+        "are released under the same licence.\n")
 section("Dear ImGui (MIT licence)", text(imgui / "LICENSE.txt"))
 section("dr_libs: dr_mp3 and dr_flac (Unlicense or MIT No Attribution)", dr_licence(drlibs / "dr_mp3.h"))
 section("minimp3 (CC0 1.0)", "https://github.com/lieff/minimp3\nTo the extent possible under law, the author(s) have dedicated all copyright\n"

@@ -9,6 +9,11 @@ namespace {
 // Found by inspecting the player's program; each is checked below before use.
 constexpr std::uint32_t kLoadAddress = 0x80019000;
 constexpr std::uint32_t kCharacterObjects = 0x8006D314;  // 148 bytes, from ' ' on
+// The Japanese font's table (the original's DrawText uses it when the language is
+// Japanese, 0x8003F540): 80 bytes, indexed by the character less 0x30 for '0'..'?'
+// and less 0x90 for the half-width katakana 0xA0..0xDF; '!' reads entry 13, '&' 14.
+constexpr std::uint32_t kKanaObjects = 0x8006D2C4;
+constexpr int kKanaFontObjects = 76;  // in 01_FONT.TMD
 struct ListPlace {
   std::uint32_t address;
   int count;  // strings per language
@@ -62,6 +67,11 @@ GameText GameText::from_exe(ByteView exe) {
     require(objects[i] < 128, "MAIN_G.EXE: not the expected font table");
     t.objects_[i] = objects[i];
   }
+  const ByteView kana = p.at(kKanaObjects, std::uint32_t(t.kana_objects_.size()));
+  for (std::size_t i = 0; i < t.kana_objects_.size(); ++i) {
+    require(kana[i] < kKanaFontObjects, "MAIN_G.EXE: not the expected font table");
+    t.kana_objects_[i] = kana[i];
+  }
   for (std::size_t l = 0; l < 7; ++l) {
     const ListPlace& place = kLists[l];
     const std::uint32_t n = std::uint32_t(place.count * kLanguages);
@@ -87,6 +97,14 @@ int GameText::object_for(unsigned char c, bool second) const {
   const int at = second ? c + 32 : c - ' ';
   if (at < 0 || at >= int(objects_.size())) return 0;
   return objects_[std::size_t(at)];
+}
+
+int GameText::kana_object_for(unsigned char c) const {
+  // As the original's DrawText for Japanese (0x8003F404 on), katakana only: our text
+  // keeps the Latin font for digits and signs. ('=' and '>' there read the '!' and
+  // '&' shapes, so they are not borrowed.)
+  if (c < 0xA1 || c > 0xDF) return -1;
+  return kana_objects_[std::size_t(c - 0x90)];
 }
 
 std::string fill_in(const std::string& format, int number, const std::string& text) {

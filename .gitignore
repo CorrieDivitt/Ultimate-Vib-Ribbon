@@ -11,6 +11,8 @@ compile_commands.json
 /research/
 /extracted/
 *.bin
+# (except our kanji strokes from KanjiVG: not disc data)
+!core/data/kanji/kanji_strokes.bin
 *.cue
 *.iso
 *.chd

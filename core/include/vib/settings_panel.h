@@ -24,8 +24,39 @@
 namespace vib {
 
 // UTF-8 to the line font's codes: plain ASCII as it is, each accented letter the
-// font has as "~" and its code letter. Characters the font lacks become '?'.
+// font has as "~" and its code letter, and kana (hiragana, katakana, half-width
+// katakana, Japanese punctuation) as the original's Japanese text writes them: a
+// half-width katakana byte 0xA1-0xDF each, drawn from the Japanese line font, with
+// a voiced sound as its kana then the mark (0xDE or 0xDF). Hiragana shows as the
+// matching katakana (the disc's font has none). Kanji we have (vib/kanji.h) as
+// kanji_code(). Anything else becomes '?'.
 std::string to_font_text(const std::string& utf8);
+// In to_font_text()'s codes: a kana from the Japanese font, and the voicing marks,
+// which are drawn over the end of the kana before them and take no column.
+inline bool is_kana_code(unsigned char c) { return c >= 0xA1 && c <= 0xDF; }
+inline bool is_voicing_mark(unsigned char c) { return c == 0xDE || c == 0xDF; }
+// Ours: a kana's room across, in letters. The Japanese font's kana are about twice
+// as wide as the Latin letters; at one letter's room (the original's spacing, made
+// for its few large words) they run into each other in a list of small names.
+constexpr float kKanaColumns = 1.5f;
+// Ours: a kanji (vib/kanji.h) in to_font_text()'s codes: kKanjiCode, then its code
+// point in four bytes 0xF0-0xFF (a hex digit each, highest first), so no byte of it
+// is a letter, '~' or a kana. It takes two and a quarter letters' room across.
+constexpr unsigned char kKanjiCode = 0x80;
+constexpr std::size_t kKanjiCodeBytes = 5;
+constexpr float kKanjiColumns = 2.25f;
+inline std::string kanji_code(char32_t c) {
+  std::string s(1, char(kKanjiCode));
+  for (int shift = 12; shift >= 0; shift -= 4) s += char(0xF0 | ((c >> shift) & 0xF));
+  return s;
+}
+// The kanji whose code starts at s[i] (s[i] == kKanjiCode); 0 if it is cut short.
+inline char32_t kanji_in(const std::string& s, std::size_t i) {
+  if (i + kKanjiCodeBytes > s.size()) return 0;
+  char32_t c = 0;
+  for (std::size_t k = 1; k < kKanjiCodeBytes; ++k) c = (c << 4) | (static_cast<unsigned char>(s[i + k]) & 0xF);
+  return c;
+}
 
 class SettingsPanel {
  public:
@@ -105,6 +136,10 @@ class SettingsPanel {
   // `pak`: the game's own archive (for the font). `text`: the program's character
   // table; without it nothing is drawn but the panel still works.
   SettingsPanel(const Pak& game_pak, int language, const GameText* text);
+  // The Japanese line font (FONT/01_FONT.TMD in GAME/01_FILES.PAK), for kana in
+  // names (the language's own archive has it only when the language is Japanese).
+  // Without it kana are drawn as '?'.
+  void set_kana_font(ByteView japanese_font_tmd);
 
   // The items in order. The cursor goes to the first, at the top level.
   void set_items(std::vector<Item> items);
@@ -211,6 +246,12 @@ class SettingsPanel {
  private:
   bool change(Item item, int direction, Options& o, bool vr);
   void write(const std::string& font_text, float x, float y, float scale, const Rgb* colour, int range, std::vector<SceneLine>& out);
+  // One kana code (is_kana_code) at `xf`, from the Japanese font ('?' without it).
+  void kana_glyph(unsigned char c, const LineBuilder::Xform& xf, int range, const Rgb* colour, std::vector<SceneLine>& out);
+  // One kanji at `xf` (vib/kanji.h; '?' if we do not have it).
+  void kanji_glyph(char32_t c, const LineBuilder::Xform& xf, int range, const Rgb* colour, std::vector<SceneLine>& out);
+  // The Latin font's '?' at `xf`.
+  void unknown_glyph(const LineBuilder::Xform& xf, int range, const Rgb* colour, std::vector<SceneLine>& out);
 
  public:
   float text_width(const std::string& font_text, float scale = 1.0f) const;  // across, at size 1
@@ -226,6 +267,7 @@ class SettingsPanel {
   const GameText* text_;
   int language_;
   TmdModel font_;
+  TmdModel kana_font_;  // empty until set_kana_font()
   LineBuilder lines_;
   std::vector<Item> items_;
   struct Level {

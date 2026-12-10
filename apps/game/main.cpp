@@ -3220,6 +3220,18 @@ int run(int argc, char** argv) {
       std::printf("The game's words could not be read (%s); they and the settings' words are left out.\n", e.what());
     }
     SettingsPanel panel(pak, language, words ? &*words : nullptr);
+    // Kana in the player's own file names: the Japanese line font, from the Japanese
+    // archive (GAME/01_FILES.PAK; the language's own when the language is Japanese).
+    try {
+      if (language == GameText::kJapanese) {
+        panel.set_kana_font(pak.view(localized(pak, "FONT/FONT.TMD", language)));
+      } else {
+        const Pak japanese(iso.read("GAME/" + language_prefix(GameText::kJapanese) + "FILES.PAK"));
+        panel.set_kana_font(japanese.view(localized(japanese, "FONT/FONT.TMD", GameText::kJapanese)));
+      }
+    } catch (const std::exception& e) {
+      std::printf("The Japanese font could not be read (%s); kana in names show as '?'.\n", e.what());
+    }
     {
       std::vector<int> rates;
       for (const float r : renderer.refresh_rates()) rates.push_back(int(std::lround(r)));

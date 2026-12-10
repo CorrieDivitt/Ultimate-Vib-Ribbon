@@ -24,6 +24,7 @@ Vib-Ribbon, Vib-Ribbon VR     dr_libs (dr_mp3, dr_flac), commit e381981 Unlicens
                               Khronos OpenXR loader 1.1.65              Apache-2.0 (some files Apache-2.0 OR MIT)
                               JsonCpp (inside the OpenXR loader)        Public domain / MIT
                               Vulkan headers (compiled in, not shipped) Apache-2.0 OR MIT
+                              KanjiVG kanji strokes (built in)          CC BY-SA 3.0
 Vib-Ribbon Launcher           Dear ImGui 1.92.9b                        MIT
 Quest 3 APK (Android)         the above but Dear ImGui, plus:
                               SDL's Android Java code                   Zlib
@@ -53,6 +54,20 @@ freely, subject to the following restrictions:
 2. Altered source versions must be plainly marked as such, and must not be
    misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
+
+==============================================================================
+KanjiVG kanji strokes (Creative Commons Attribution-Share Alike 3.0)
+==============================================================================
+
+The kanji drawn in music file and folder names are made from KanjiVG
+(https://kanjivg.tagaini.net), copyright (c) 2009-2026 Ulrich Apel, released under the
+Creative Commons Attribution-Share Alike 3.0 licence:
+https://creativecommons.org/licenses/by-sa/3.0/
+
+Changes: only the main form of each kanji is kept, and each stroke's curves are
+flattened and thinned to a few straight lines. The adapted strokes (the file
+core/data/kanji/kanji_strokes.bin in the source repository, built into the programs)
+are released under the same licence.
 
 ==============================================================================
 Dear ImGui (MIT licence)

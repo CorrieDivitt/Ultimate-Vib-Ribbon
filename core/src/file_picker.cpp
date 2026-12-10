@@ -32,15 +32,30 @@ std::string word(Word w, int language) {
 // A name as the font can show it, shortened from the middle if long.
 std::string shown_name(const std::string& utf8) {
   std::string s = to_font_text(utf8);
-  // Count shown characters ("~" and its letter are one).
-  std::vector<std::size_t> starts;
+  // Measure in quarter letters: a letter is 4 ("~" and its letter are one), a kana 6
+  // (kKanaColumns) with its voicing mark, a kanji 9 (kKanjiColumns).
+  struct Piece {
+    std::size_t at;
+    int quarters;
+  };
+  std::vector<Piece> pieces;
+  int total = 0;
   for (std::size_t i = 0; i < s.size(); ++i) {
-    starts.push_back(i);
+    const auto c = static_cast<unsigned char>(s[i]);
+    const Piece p{i, c == kKanjiCode ? 9 : is_kana_code(c) ? 6 : 4};
+    if (c == kKanjiCode) i += kKanjiCodeBytes - 1;
     if (s[i] == '~' && i + 1 < s.size()) ++i;
+    while (i + 1 < s.size() && is_voicing_mark(static_cast<unsigned char>(s[i + 1]))) ++i;
+    pieces.push_back(p);
+    total += p.quarters;
   }
-  if (starts.size() <= kLongest) return s;
-  const std::size_t keep_front = kLongest / 2 - 1, keep_back = kLongest - keep_front - 3;
-  return s.substr(0, starts[keep_front]) + "..." + s.substr(starts[starts.size() - keep_back]);
+  const int room = 4 * int(kLongest);
+  if (total <= room) return s;
+  const int front_room = 4 * (int(kLongest) / 2 - 1), back_room = room - front_room - 12;  // ("..." between)
+  std::size_t front = 0, back = pieces.size();
+  for (int w = 0; front < pieces.size() && w + pieces[front].quarters <= front_room; ++front) w += pieces[front].quarters;
+  for (int w = 0; back > front && w + pieces[back - 1].quarters <= back_room; --back) w += pieces[back - 1].quarters;
+  return s.substr(0, pieces[front].at) + "..." + s.substr(pieces[back].at);
 }
 
 }  // namespace

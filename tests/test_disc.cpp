@@ -21,6 +21,7 @@
 #include "vib/title_intro.h"
 #include "vib/kiosk_movie.h"
 #include "vib/controls_screen.h"
+#include "vib/kanji.h"
 #include "vib/settings_panel.h"
 #include "vib/perf_overlay.h"
 #include "vib/file_picker.h"
@@ -1540,6 +1541,59 @@ TEST(disc_sces02873_file_picker_ticks_files_and_draws_every_row) {
     CHECK(p.ticked().empty());
     CHECK(!p.draw(0.25f, 9).lines.empty());
   }
+}
+
+TEST(disc_sces02873_kana_drawn_from_the_japanese_font) {
+  const std::string cue = test_cue();
+  if (cue.empty()) SKIP("set VIB_TEST_CUE to your SCES-02873 .cue to run");
+  DiscImage disc = DiscImage::open(path_from_utf8(cue));
+  Iso9660 iso(disc);
+  const GameText words = GameText::from_exe(iso.read("MAIN_G.EXE"));
+  // The program's Japanese table, as found by drawing 01_FONT.TMD's objects: the
+  // katakana in JIS X 0201 order from 29 (A), the long-vowel bar 13, the voicing marks last.
+  CHECK(words.kana_object_for(0xB1) == 29 && words.kana_object_for(0xDD) == 73);
+  CHECK(words.kana_object_for(0xB0) == 13 && words.kana_object_for(0xA1) == 14 && words.kana_object_for(0xA6) == 19);
+  CHECK(words.kana_object_for(0xDE) == 74 && words.kana_object_for(0xDF) == 75);
+  CHECK(words.kana_object_for('A') == -1 && words.kana_object_for(0xA0) == -1 && words.kana_object_for(0xE0) == -1);
+  const Pak japanese(iso.read("GAME/" + language_prefix(GameText::kJapanese) + "FILES.PAK"));
+  const ByteView font = japanese.view(localized(japanese, "FONT/FONT.TMD", GameText::kJapanese));
+  CHECK(parse_tmd(font).objects.size() == 76);
+
+  const Pak game(iso.read("GAME/02_FILES.PAK"));
+  SettingsPanel panel(game, GameText::kEnglish, &words);
+  const std::string kana = to_font_text("ガ"), plain = to_font_text("カ");
+  // Without the Japanese font a kana is the '?' shape; with it, its own.
+  const std::size_t question = panel.text_lines("?", 1.0f, 1, 0).size();
+  CHECK(question > 0 && panel.text_lines(plain, 1.0f, 1, 0).size() == question);
+  CHECK(panel.text_lines(kana, 1.0f, 1, 0).size() == question);  // (the mark alone: nothing)
+  panel.set_kana_font(font);
+  const std::size_t ka = panel.text_lines(plain, 1.0f, 1, 0).size(), mark = panel.text_lines("\xDE", 1.0f, 1, 0).size();
+  CHECK(ka > 0 && mark > 0);
+  CHECK(panel.text_lines(kana, 1.0f, 1, 0).size() == ka + mark);  // ga: ka and the mark
+  CHECK(panel.text_width(kana) == panel.text_width(plain));          // the mark takes no column
+  CHECK(panel.text_width(to_font_text("ｶﾞｶﾞA")) == panel.text_width("AAAA"));  // (a kana: one and a half letters)
+
+  // The picker shortens a long kana name without parting a kana from its mark.
+  FilePicker p(panel, GameText::kEnglish);
+  std::string name;
+  for (int i = 0; i < 120; ++i) name += "ガ";  // (past the 102 characters shown)
+  p.show(FilePicker::Mode::Files, "/Music", {{name + ".mp3", false}}, false);
+  const std::string row = p.rows().back();
+  CHECK(row.find("...") != std::string::npos);
+  CHECK(!is_voicing_mark(static_cast<unsigned char>(row[row.find("...") + 3])));
+  CHECK(!p.draw(1.0f, 7).lines.empty());
+
+  // Kanji: two and a quarter letters across, drawn from their strokes; a long kanji
+  // name shortens without cutting a kanji's code.
+  CHECK(panel.text_width(to_font_text("花花花花A")) == panel.text_width("AAAAAAAAAA"));
+  CHECK(panel.text_lines(to_font_text("花"), 1.0f, 1, 0).size() == kanji_object(U'花')->lines.size());
+  name.clear();
+  for (int i = 0; i < 80; ++i) name += "歌";
+  p.show(FilePicker::Mode::Files, "/Music", {{name + ".mp3", false}}, false);
+  const std::string k_row = p.rows().back();
+  const std::size_t dots = k_row.find("...");
+  CHECK(dots != std::string::npos && static_cast<unsigned char>(k_row[dots + 3]) == kKanjiCode);
+  CHECK(static_cast<unsigned char>(k_row[dots - kKanjiCodeBytes]) == kKanjiCode);
 }
 
 TEST(disc_sces02873_speed_label_shows_in_every_language) {

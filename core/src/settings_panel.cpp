@@ -1,5 +1,7 @@
 #include "vib/settings_panel.h"
 
+#include "vib/kanji.h"
+
 #include "vib/colours.h"
 
 #include <algorithm>
@@ -132,6 +134,42 @@ constexpr Accent kAccents[] = {
     {U'ª', 'k'}, {U'¡', 'm'}, {U'¿', 'n'},
 };
 
+// Full-width katakana U+30A1 to U+30FA as the half-width codes: the kana's byte, and
+// 1 (dakuten) or 2 (handakuten) in the next byte up. Small wa, wi, we, ka and ke have
+// no half-width form and show as their full-size kana. (Made from Unicode's own
+// half-width/full-width and decomposition data.)
+constexpr std::uint16_t kKatakana[] = {
+    0x0A7, 0x0B1, 0x0A8, 0x0B2, 0x0A9, 0x0B3, 0x0AA, 0x0B4, 0x0AB, 0x0B5, 0x0B6, 0x1B6, 0x0B7, 0x1B7, 0x0B8,
+    0x1B8, 0x0B9, 0x1B9, 0x0BA, 0x1BA, 0x0BB, 0x1BB, 0x0BC, 0x1BC, 0x0BD, 0x1BD, 0x0BE, 0x1BE, 0x0BF, 0x1BF,
+    0x0C0, 0x1C0, 0x0C1, 0x1C1, 0x0AF, 0x0C2, 0x1C2, 0x0C3, 0x1C3, 0x0C4, 0x1C4, 0x0C5, 0x0C6, 0x0C7, 0x0C8,
+    0x0C9, 0x0CA, 0x1CA, 0x2CA, 0x0CB, 0x1CB, 0x2CB, 0x0CC, 0x1CC, 0x2CC, 0x0CD, 0x1CD, 0x2CD, 0x0CE, 0x1CE,
+    0x2CE, 0x0CF, 0x0D0, 0x0D1, 0x0D2, 0x0D3, 0x0AC, 0x0D4, 0x0AD, 0x0D5, 0x0AE, 0x0D6, 0x0D7, 0x0D8, 0x0D9,
+    0x0DA, 0x0DB, 0x0DC, 0x0DC, 0x0B2, 0x0B4, 0x0A6, 0x0DD, 0x1B3, 0x0B6, 0x0B9, 0x1DC, 0x1B2, 0x1B4, 0x1A6};
+static_assert(sizeof(kKatakana) / sizeof(kKatakana[0]) == 0x30FB - 0x30A1);
+
+// The codes for a kana or Japanese sign, or "" if `c` is not one the font can show.
+std::string kana_codes(char32_t c) {
+  if (c >= 0xFF61 && c <= 0xFF9F) return std::string(1, char(c - 0xFF61 + 0xA1));  // half-width already
+  if (c >= 0x3041 && c <= 0x3096) c += 0x60;  // hiragana: as the matching katakana
+  if (c >= 0x30A1 && c <= 0x30FA) {
+    const std::uint16_t k = kKatakana[c - 0x30A1];
+    std::string out(1, char(k & 0xFF));
+    if (k >> 8) out += char(k >> 8 == 1 ? 0xDE : 0xDF);
+    return out;
+  }
+  switch (c) {
+    case 0x3002: return "\xA1";             // 。
+    case 0x300C: return "\xA2";             // 「
+    case 0x300D: return "\xA3";             // 」
+    case 0x3001: return "\xA4";             // 、
+    case 0x30FB: return "\xA5";             // ・
+    case 0x30FC: return "\xB0";             // ー
+    case 0x3099: case 0x309B: return "\xDE";  // dakuten (combining, as macOS file names have it, or spacing)
+    case 0x309A: case 0x309C: return "\xDF";  // handakuten
+    default: return {};
+  }
+}
+
 // Characters the disc's font has as they are: letters, digits, space and a little
 // punctuation. Those we draw ourselves (own_glyph) pass too; anything else becomes '?'.
 bool in_font(char c) {
@@ -180,6 +218,21 @@ std::string to_font_text(const std::string& utf8) {
     else if (b >= 0xC0) c = b & 0x1F, extra = 1;
     ++i;
     for (int k = 0; k < extra && i < utf8.size(); ++k, ++i) c = (c << 6) | (static_cast<unsigned char>(utf8[i]) & 0x3F);
+    if (c >= 0xFF01 && c <= 0xFF5D) c -= 0xFEE0;  // full-width ASCII (not ～: "~" means an accent here)
+    if (c == 0x3000) c = ' ';                                     // ideographic space
+    // Look-alikes of characters the font has: dashes and minus signs (Japanese names
+    // often use them between artist and title), the wave dash, curly quotes.
+    if ((c >= 0x2010 && c <= 0x2015) || c == 0x2212 || c == 0x301C || c == 0xFF5E) c = '-';
+    if (c == 0x2018 || c == 0x2019 || c == 0x2032) c = '\'';
+    if (c == 0x00A0) c = ' ';  // no-break space
+    if (const std::string k = kana_codes(c); !k.empty()) {
+      out += k;
+      continue;
+    }
+    if (c >= 0x3000 && has_kanji(c)) {
+      out += kanji_code(c);
+      continue;
+    }
     if (c < 0x80) {
       const char a = char(c);
       out += in_font(a) || drawn_by_us(a) ? a : '?';  // ('~' too: it means an accent to the font)
@@ -198,6 +251,35 @@ std::string to_font_text(const std::string& utf8) {
 
 SettingsPanel::SettingsPanel(const Pak& game_pak, int language, const GameText* text) : text_(text), language_(language) {
   font_ = parse_tmd(game_pak.view(localized(game_pak, "FONT/FONT.TMD", language)));
+}
+
+void SettingsPanel::set_kana_font(ByteView japanese_font_tmd) { kana_font_ = parse_tmd(japanese_font_tmd); }
+
+void SettingsPanel::kana_glyph(unsigned char c, const LineBuilder::Xform& xf, int range, const Rgb* colour,
+                               std::vector<SceneLine>& out) {
+  if (!text_) return;
+  const int object = text_->kana_object_for(c);
+  if (object >= 0 && object < int(kana_font_.objects.size())) {
+    // The kana stand 20 lower than the Latin letters (y -80 to 120 against -89 to 89):
+    // raised to share their middle.
+    LineBuilder::Xform raised = xf;
+    raised.t.y -= 20.0f * xf.m.m[1][1];
+    lines_.object(kana_font_.objects[std::size_t(object)], raised, range, 0, nullptr, out, colour);
+    return;
+  }
+  if (is_voicing_mark(c)) return;  // (no font: the '?' before it says enough)
+  unknown_glyph(xf, range, colour, out);
+}
+
+void SettingsPanel::kanji_glyph(char32_t c, const LineBuilder::Xform& xf, int range, const Rgb* colour, std::vector<SceneLine>& out) {
+  if (!text_) return;
+  if (const TmdObject* k = kanji_object(c)) lines_.object(*k, xf, range, 0, nullptr, out, colour);
+  else unknown_glyph(xf, range, colour, out);
+}
+
+void SettingsPanel::unknown_glyph(const LineBuilder::Xform& xf, int range, const Rgb* colour, std::vector<SceneLine>& out) {
+  const int unknown = text_->object_for('?', false);
+  if (unknown >= 0 && unknown < int(font_.objects.size())) lines_.object(font_.objects[std::size_t(unknown)], xf, range, 0, nullptr, out, colour);
 }
 
 void SettingsPanel::set_items(std::vector<Item> items) {
@@ -605,10 +687,18 @@ SettingsPanel::Action SettingsPanel::tick(const Input& in, double seconds, Optio
 }
 
 float SettingsPanel::text_width(const std::string& s, float scale) const {
-  int columns = 0;
-  for (const char c : s)
-    if (c != '~') ++columns;
-  return float(columns) * 72.0f * scale;
+  float columns = 0;
+  for (std::size_t i = 0; i < s.size(); ++i) {
+    const auto c = static_cast<unsigned char>(s[i]);
+    if (c == kKanjiCode) {
+      columns += kKanjiColumns;
+      i += kKanjiCodeBytes - 1;
+      continue;
+    }
+    if (c == '~' || is_voicing_mark(c)) continue;
+    columns += is_kana_code(c) ? kKanaColumns : 1.0f;
+  }
+  return columns * 72.0f * scale;
 }
 
 void SettingsPanel::write(const std::string& s, float x, float y, float scale, const Rgb* colour, int range, std::vector<SceneLine>& out) {
@@ -617,26 +707,43 @@ void SettingsPanel::write(const std::string& s, float x, float y, float scale, c
   const float k = 0.8f * scale * size_;
   xf.m.m = {{{k, 0, 0}, {0, k, 0}, {0, 0, k}}};
   bool second = false;
-  int column = 0;
-  for (const char ch : s) {
-    const auto c = static_cast<unsigned char>(ch);
+  float column = 0, last = 0;  // in letters; `last`: the centre of the character before
+  for (std::size_t i = 0; i < s.size(); ++i) {
+    const auto c = static_cast<unsigned char>(s[i]);
     const bool this_second = second;
     second = false;
     if (c == '~') {
       second = true;
       continue;
     }
+    if (c == kKanjiCode) {  // a kanji, kKanjiColumns letters across
+      const char32_t kanji = kanji_in(s, i);
+      i += kKanjiCodeBytes - 1;
+      const float centre = column + 0.5f * (kKanjiColumns - 1.0f);
+      xf.t = {(x + 72.0f * scale * centre) * size_, y * size_, 4000.0f * size_};
+      kanji_glyph(kanji, xf, range, colour, out);
+      last = centre, column += kKanjiColumns;
+      continue;
+    }
+    if (!this_second && is_kana_code(c)) {  // a kana; a voicing mark over the kana before it
+      const bool mark = is_voicing_mark(c);
+      const float centre = mark ? last : column + 0.5f * (kKanaColumns - 1.0f);
+      xf.t = {(x + 72.0f * scale * centre) * size_, y * size_, 4000.0f * size_};
+      kana_glyph(c, xf, range, colour, out);
+      if (!mark) last = centre, column += kKanaColumns;
+      continue;
+    }
     if (c != ' ' && !this_second && drawn_by_us(char(c))) {
-      own_glyph(char(c), (x + 72.0f * scale * float(column)) * size_, y * size_, 4000.0f * size_, scale * size_,
+      own_glyph(char(c), (x + 72.0f * scale * column) * size_, y * size_, 4000.0f * size_, scale * size_,
                 colour ? *colour : Rgb{255, 255, 255}, out);
     } else if (c != ' ') {
       const int object = text_->object_for(c, this_second);
       if (object >= 0 && object < int(font_.objects.size())) {
-        xf.t = {(x + 72.0f * scale * float(column)) * size_, y * size_, 4000.0f * size_};
+        xf.t = {(x + 72.0f * scale * column) * size_, y * size_, 4000.0f * size_};
         lines_.object(font_.objects[std::size_t(object)], xf, range, 0, nullptr, out, colour);
       }
     }
-    ++column;
+    last = column, ++column;
   }
 }
 
@@ -697,25 +804,42 @@ std::vector<SceneLine> SettingsPanel::text_lines(const std::string& text, float 
   xf.m.m = {{{k, 0, 0}, {0, k, 0}, {0, 0, k}}};
   const float left = -0.5f * text_width(text, scale) + 36.0f * scale;
   bool second = false;
-  int column = 0;
-  for (const char ch : text) {
-    const auto c = static_cast<unsigned char>(ch);
+  float column = 0, last = 0;  // as in write()
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    const auto c = static_cast<unsigned char>(text[i]);
     const bool this_second = second;
     second = false;
     if (c == '~') {
       second = true;
       continue;
     }
+    if (c == kKanjiCode) {  // a kanji, kKanjiColumns letters across
+      const char32_t kanji = kanji_in(text, i);
+      i += kKanjiCodeBytes - 1;
+      const float centre = column + 0.5f * (kKanjiColumns - 1.0f);
+      xf.t = {left + 72.0f * scale * centre, 0.0f, 0.0f};
+      kanji_glyph(kanji, xf, range, nullptr, out);
+      last = centre, column += kKanjiColumns;
+      continue;
+    }
+    if (!this_second && is_kana_code(c)) {  // as in write()
+      const bool mark = is_voicing_mark(c);
+      const float centre = mark ? last : column + 0.5f * (kKanaColumns - 1.0f);
+      xf.t = {left + 72.0f * scale * centre, 0.0f, 0.0f};
+      kana_glyph(c, xf, range, nullptr, out);
+      if (!mark) last = centre, column += kKanaColumns;
+      continue;
+    }
     if (c != ' ' && !this_second && drawn_by_us(char(c))) {
-      own_glyph(char(c), left + 72.0f * scale * float(column), 0.0f, 0.0f, scale, Rgb{255, 255, 255}, out);
+      own_glyph(char(c), left + 72.0f * scale * column, 0.0f, 0.0f, scale, Rgb{255, 255, 255}, out);
     } else if (c != ' ') {
       const int object = text_->object_for(c, this_second);
       if (object >= 0 && object < int(font_.objects.size())) {
-        xf.t = {left + 72.0f * scale * float(column), 0.0f, 0.0f};
+        xf.t = {left + 72.0f * scale * column, 0.0f, 0.0f};
         lines_.object(font_.objects[std::size_t(object)], xf, range, 0, nullptr, out);
       }
     }
-    ++column;
+    last = column, ++column;
   }
   return out;
 }

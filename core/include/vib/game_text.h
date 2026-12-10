@@ -33,10 +33,15 @@ class GameText {
   const std::string& get(List list, int index, int language = kEnglish) const;
   // The font object of character `c`; `second` is its second form (after '~').
   int object_for(unsigned char c, bool second) const;
+  // The Japanese line font's object (01_FONT.TMD) for byte `c`, a half-width
+  // katakana as the original's Japanese text writes it (JIS X 0201, 0xA1 to 0xDF,
+  // the voicing marks 0xDE and 0xDF included). -1 for any other byte.
+  int kana_object_for(unsigned char c) const;
 
  private:
   std::array<std::vector<std::string>, 7> lists_;  // [list][language * count + index]
   std::array<std::uint8_t, 148> objects_{};
+  std::array<std::uint8_t, 80> kana_objects_{};  // [c - 0x30] for '0'..'?', [c - 0x90] for 0xA0..0xDF
 };
 
 // `format` with its first %d replaced by `number` and its first %s by `text`.
