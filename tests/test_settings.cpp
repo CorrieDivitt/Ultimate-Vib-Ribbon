@@ -2,6 +2,7 @@
 #include <cstdlib>
 
 #include "test.h"
+#include "vib/hangul.h"
 #include "vib/kanji.h"
 #include "vib/settings_panel.h"
 
@@ -64,4 +65,29 @@ TEST(kanji_turn_into_our_codes_and_lines) {
   CHECK(kanji_count() == 6702 && n == kanji_count() && inside);
   CHECK(kanji_object(U'一')->lines.size() == 1);  // one stroke, straight
   CHECK(kanji_object(U'A') == nullptr);
+}
+
+TEST(hangul_turns_into_our_codes_and_lines) {
+  // Korean names (feedback, 1.3.0): each syllable and lone letter as a kanji code.
+  CHECK(to_font_text("사랑해.mp3") == kanji_code(U'사') + kanji_code(U'랑') + kanji_code(U'해') + ".mp3");
+  CHECK(to_font_text("ㅋㅋ") == kanji_code(U'ㅋ') + kanji_code(U'ㅋ'));
+  CHECK(has_hangul(U'가') && has_hangul(U'힣') && has_hangul(U'ㄱ') && has_hangul(U'ㅣ'));
+  CHECK(!has_hangul(U'A') && !has_hangul(U'花') && !has_hangul(U'ㆎ') && !has_kanji(U'가'));
+  // Decomposed (a Mac's file names): letters put together into the same syllables.
+  CHECK(compose_hangul("한국") == "한국");
+  CHECK(compose_hangul("사") == "사" && compose_hangul("abc") == "abc");
+  CHECK(compose_hangul("각") == "각");  // a syllable, then a final
+  CHECK(to_font_text("한") == to_font_text("한"));
+  // Every syllable and letter builds, inside the kanji's box, as one or more lines.
+  bool all = true;
+  for (char32_t c = 0x3131; c <= 0xD7A3; c = c == 0x3163 ? 0xAC00 : c + 1) {
+    const TmdObject* o = hangul_object(c);
+    all = all && o && !o->lines.empty();
+    if (o) for (const Vec3s& v : o->vertices) all = all && std::abs(v.x) <= 115 && std::abs(v.y) <= 115;
+  }
+  CHECK(all);
+  // Parts in their places: ㅇ (a ring) and ㅏ (two lines) make 아; with ㄴ under, 안.
+  CHECK(hangul_object(U'ㅣ')->lines.size() == 1);
+  CHECK(hangul_object(U'안')->lines.size() == hangul_object(U'아')->lines.size() + 2);
+  CHECK(hangul_object(U'A') == nullptr);
 }

@@ -464,6 +464,71 @@ std::string headset_music_folder() {
 }
 #endif
 
+#ifdef __ANDROID__
+// The storages the music picker lists at its top (1.3.0, experimental: SD cards, from
+// feedback; untested on a phone with a card): the phone's own (/storage/emulated/0)
+// and each SD card or USB drive (/storage/XXXX-XXXX). Android itself names them, by
+// each storage's app folder (getExternalFilesDirs: <storage>/Android/data/<app>/files),
+// and whatever /storage shows is added where Android lets it be listed.
+std::vector<std::string> storage_roots() {
+  std::vector<std::string> roots{kSharedMusic};
+  roots[0].resize(roots[0].size() - std::strlen("/Music"));  // /storage/emulated/0
+  auto add = [&](std::string r) {
+    while (r.size() > 1 && r.back() == '/') r.pop_back();
+    if (!r.empty() && std::find(roots.begin(), roots.end(), r) == roots.end()) roots.push_back(r);
+  };
+  if (auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv())) {
+    auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    jclass cls = activity ? env->GetObjectClass(activity) : nullptr;
+    jmethodID get_dirs = cls ? env->GetMethodID(cls, "getExternalFilesDirs", "(Ljava/lang/String;)[Ljava/io/File;") : nullptr;
+    auto dirs = get_dirs ? static_cast<jobjectArray>(env->CallObjectMethod(activity, get_dirs, nullptr)) : nullptr;
+    if (env->ExceptionCheck()) {
+      env->ExceptionClear();
+      dirs = nullptr;
+    }
+    if (dirs) {
+      jclass file_cls = env->FindClass("java/io/File");
+      jmethodID get_path = file_cls ? env->GetMethodID(file_cls, "getAbsolutePath", "()Ljava/lang/String;") : nullptr;
+      for (jsize i = 0, n = get_path ? env->GetArrayLength(dirs) : 0; i < n; ++i) {
+        jobject f = env->GetObjectArrayElement(dirs, i);
+        if (!f) continue;  // (a storage that is not mounted)
+        auto text = static_cast<jstring>(env->CallObjectMethod(f, get_path));
+        if (text) {
+          const char* c = env->GetStringUTFChars(text, nullptr);
+          const std::string path = c ? c : "";
+          if (c) env->ReleaseStringUTFChars(text, c);
+          env->DeleteLocalRef(text);
+          const std::size_t cut = path.find("/Android/data/");
+          if (cut != std::string::npos && cut > 0) add(path.substr(0, cut));
+        }
+        env->DeleteLocalRef(f);
+      }
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      if (file_cls) env->DeleteLocalRef(file_cls);
+      env->DeleteLocalRef(dirs);
+    }
+    if (cls) env->DeleteLocalRef(cls);
+    if (activity) env->DeleteLocalRef(activity);
+  }
+  std::error_code ec;
+  for (std::filesystem::directory_iterator it("/storage", std::filesystem::directory_options::skip_permission_denied, ec), end;
+       !ec && it != end; it.increment(ec)) {
+    const std::string name = it->path().filename().string();
+    if (name.empty() || name[0] == '.' || name == "emulated" || name == "self") continue;
+    std::error_code ec2;
+    if (it->is_directory(ec2)) add("/storage/" + name);
+  }
+  return roots;
+}
+
+bool is_storage_root(const std::string& utf8) {
+  std::string p = utf8;
+  while (p.size() > 1 && p.back() == '/') p.pop_back();
+  const std::vector<std::string> roots = storage_roots();
+  return std::find(roots.begin(), roots.end(), p) != roots.end();
+}
+#endif
+
 // Where the folder browser starts the first time: the system's music folder, else home.
 std::string default_music_folder() {
 #ifdef __ANDROID__
@@ -480,6 +545,9 @@ std::string default_music_folder() {
 
 // The folder above `utf8`; "" (the computer's drives, on Windows) above a drive's root.
 std::string parent_folder(const std::string& utf8) {
+#ifdef __ANDROID__
+  if (is_storage_root(utf8)) return {};  // up from a storage: the list of storages
+#endif
   const std::filesystem::path p = path_from_utf8(utf8);
   const std::filesystem::path up = p.has_relative_path() ? p.parent_path() : p;
   if (up == p || !p.has_relative_path()) return {};
@@ -487,7 +555,8 @@ std::string parent_folder(const std::string& utf8) {
 }
 
 // What a folder holds, for the picker: its folders, then its music files, each in
-// track order (hidden ones left out). "" lists the drives (Windows).
+// track order (hidden ones left out). "" lists the drives (Windows), the storages
+// (Android: the phone's own, SD cards, USB drives) or "/".
 std::vector<FilePicker::Entry> list_folder(const std::string& utf8) {
   std::vector<FilePicker::Entry> folders, files;
   std::error_code ec;
@@ -497,6 +566,8 @@ std::vector<FilePicker::Entry> list_folder(const std::string& utf8) {
       const std::string root = std::string(1, d) + ":/";
       if (std::filesystem::exists(root, ec)) folders.push_back({root, true});
     }
+#elif defined(__ANDROID__)
+    for (const std::string& root : storage_roots()) folders.push_back({root, true});
 #else
     folders.push_back({"/", true});
 #endif
@@ -585,6 +656,9 @@ struct Session {
   int music_track = 1;                   // which of them `music` is (from 1)
   SettingsPanel* panel = nullptr;      // our settings: the pause, and below the Options screen
   std::function<void()> write_save;    // keeps the options now
+  // The title screen's sound bank, kept for the whole run: our menus' cursor sound is
+  // the title's own (feedback, 1.3.0: the confirm click on every move was tiring).
+  Effects* menu_fx = nullptr;
   std::vector<std::vector<vibr::LineInstance>> glow_lines;  // the glow passes' copies, a frame's worth
   // The performance overlay (ours, task 4.6): every frame measured, shown when on.
   PerfOverlay* perf = nullptr;
@@ -1586,9 +1660,16 @@ void held_directions(Session& s, SettingsPanel::Input& in) {
   in.held_right = control_held(s, vib::Control::Right);  // (Touch's left stick too: its directions are inputs)
 }
 
-// The panel's clicks: a quiet one for a move, the full one for a change.
+// A cursor move in our menus (settings, music picker, controls): the title screen's
+// cursor sound (TITLE bank 0x06, as TitleIntro plays it), else the old quiet click.
+void move_sound(Session& s) {
+  if (s.menu_fx) s.menu_fx->number(0x06, 64, 5);
+  else s.fx.number(1, 50, 5);
+}
+
+// The panel's sounds: the cursor sound for a move, the confirm click for a change.
 void panel_sound(Session& s, SettingsPanel::Action a) {
-  if (a == SettingsPanel::Action::Moved) s.fx.number(1, 50, 5);
+  if (a == SettingsPanel::Action::Moved) move_sound(s);
   else if (a != SettingsPanel::Action::None) s.fx.number(1, 90, 5);
 }
 
@@ -1902,7 +1983,7 @@ bool run_controls(Session& s, SettingsPanel& panel) {
     held_directions(s, in);
     const ControlsScreen::Result r = screen.tick(in, dt, s.save.options);
     if (r == ControlsScreen::Result::Close) break;
-    if (r == ControlsScreen::Result::Moved || r == ControlsScreen::Result::Waiting) s.fx.number(1, 50, 5);
+    if (r == ControlsScreen::Result::Moved || r == ControlsScreen::Result::Waiting) move_sound(s);
     if (r == ControlsScreen::Result::Changed) s.fx.number(1, 90, 5), changed = true;
     if (r == ControlsScreen::Result::Refused) s.fx.number(1, 10, 5);
     if (changed) {
@@ -3205,6 +3286,7 @@ int run(int argc, char** argv) {
     vibg::Audio audio(opt.offset_ms.value_or(save.options.audio_offset_ms));
     audio.set_volumes(opt.music.value_or(save.options.music_volume), opt.sfx.value_or(save.options.effects_volume));
     Effects fx(iso, audio);
+    Effects menu_fx(iso, audio, "TITLE/AUDIO/TITLE");  // (the cursor sound: move_sound)
     const bool fixed = opt.fixed || save.options.fixed_courses;
     std::printf("GPU: %s\nCourses: %s\n", renderer.gpu_name(), fixed ? "fixed (the same every play)" : "vary from play to play, like the original");
     // Smooth animation is always on in a headset (owner's decision): stepped poses look far worse up close.
@@ -3246,6 +3328,7 @@ int run(int argc, char** argv) {
     s.perf = &perf;
     if (save.options.perf_overlay > 0) std::printf("Performance overlay on (L3 or F3 steps it: off, one line, detailed)\n");
     s.write_save = write_save;
+    s.menu_fx = &menu_fx;
 #ifdef VIB_PHONE
     s.touch_on = true;  // (a phone: the touch buttons from the start, until a gamepad is used)
 #endif
@@ -3745,7 +3828,7 @@ int run(int argc, char** argv) {
               picker_start = false;
               if (act == PA::None || act == PA::Moved) act = picker.start();
             }
-            if (act == PA::Moved) s.fx.number(1, 50, 5);
+            if (act == PA::Moved) move_sound(s);
             else if (act != PA::None) s.fx.number(1, 90, 5);
             const FilePicker::Mode mode = picker.mode();
             switch (act) {

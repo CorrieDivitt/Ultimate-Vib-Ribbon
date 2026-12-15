@@ -1,5 +1,6 @@
 #include "vib/settings_panel.h"
 
+#include "vib/hangul.h"
 #include "vib/kanji.h"
 
 #include "vib/colours.h"
@@ -207,7 +208,8 @@ void own_glyph(char c, float x, float y, float z, float scale, const Rgb& colour
 
 }  // namespace
 
-std::string to_font_text(const std::string& utf8) {
+std::string to_font_text(const std::string& name) {
+  const std::string utf8 = compose_hangul(name);  // (Korean written on a Mac: letters to syllables)
   std::string out;
   for (std::size_t i = 0; i < utf8.size();) {
     const auto b = static_cast<unsigned char>(utf8[i]);
@@ -229,7 +231,7 @@ std::string to_font_text(const std::string& utf8) {
       out += k;
       continue;
     }
-    if (c >= 0x3000 && has_kanji(c)) {
+    if (c >= 0x3000 && (has_kanji(c) || has_hangul(c))) {  // (Hangul: as a kanji, vib/hangul.h)
       out += kanji_code(c);
       continue;
     }
@@ -273,7 +275,9 @@ void SettingsPanel::kana_glyph(unsigned char c, const LineBuilder::Xform& xf, in
 
 void SettingsPanel::kanji_glyph(char32_t c, const LineBuilder::Xform& xf, int range, const Rgb* colour, std::vector<SceneLine>& out) {
   if (!text_) return;
-  if (const TmdObject* k = kanji_object(c)) lines_.object(*k, xf, range, 0, nullptr, out, colour);
+  const TmdObject* k = kanji_object(c);
+  if (!k) k = hangul_object(c);  // (Hangul shares the kanji's code and room: vib/hangul.h)
+  if (k) lines_.object(*k, xf, range, 0, nullptr, out, colour);
   else unknown_glyph(xf, range, colour, out);
 }
 

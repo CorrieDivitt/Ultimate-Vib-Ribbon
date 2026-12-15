@@ -26,6 +26,7 @@ add_library(vibcore STATIC
   src/perf_overlay.cpp
   src/controls.cpp
   src/controls_screen.cpp
+  src/hangul.cpp
   src/kanji.cpp
   ${CMAKE_CURRENT_BINARY_DIR}/kanji_strokes_data.cpp
 )

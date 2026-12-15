@@ -11,9 +11,9 @@ files) that the game copies in once. A 64-bit phone or tablet with Vulkan (most 
 2019 on) is needed.
 
 INSTALLING
-1. Copy the APK (Vib-Ribbon-Android-1.2.0-experimental.apk) to the phone, open it in the phone's Files app
+1. Copy the APK (Vib-Ribbon-Android-1.3.0-experimental.apk) to the phone, open it in the phone's Files app
    and allow installing from that app when asked. (Or with adb on a PC:
-   adb install -r Vib-Ribbon-Android-1.2.0-experimental.apk)
+   adb install -r Vib-Ribbon-Android-1.3.0-experimental.apk)
 2. Put your disc image's .cue and .bin files in a folder of their own on the phone, for
    example Download/Vib-Ribbon (copy them from a PC over USB). Android does not let
    apps use the Download folder itself, so the files need their own folder.
@@ -40,6 +40,10 @@ action to another of the four buttons; with a gamepad it gives any action any bu
 YOUR OWN MUSIC
 Put MP3 or FLAC files in the phone's Music folder. The first time you open the music
 picker the game asks whether it may read your music: allow it.
+Music somewhere else, or on an SD card: in the picker, choose Up a folder until you
+reach the list of storages (the phone's own is /storage/emulated/0, an SD card or USB
+drive is /storage/ and a code such as 1A2B-3C4D), then walk to your folder and choose
+Use this folder. SD cards are experimental: please tell us whether yours works.
 
 PROBLEMS
 With adb on a PC: adb logcat -d -s vibplay:* > phone-log.txt

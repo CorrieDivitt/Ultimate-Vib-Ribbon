@@ -2,6 +2,25 @@
 
 What changed in each release.
 
+## 1.3.0 (2026-12-15): Korean names, SD cards, quieter menus
+
+Downloads (same as 1.2, new version numbers):
+
+- **Windows, monitor and PC VR**: `Ultimate-Vib-Ribbon-Windows-1.3.0.zip`
+- **Meta Quest 3**: `Vib-Ribbon-VR-Quest-1.3.0.zip`
+- **Android phones and tablets**, **experimental, feedback welcome**: `Vib-Ribbon-Android-1.3.0-experimental.zip`
+
+New:
+
+- **Korean file and folder names in your own music.** They used to show as `????`. Every Hangul syllable is now drawn in the game's line style, built from its letters, and single letters (ㅋㅋ) show too. Names copied from a Mac, which store Korean as separate letters, show the same. Thanks to the player who asked.
+- **SD cards and other storage on Android (experimental).** The music picker used to stop at the phone's own storage. Go up past its top to see a list of every storage: the phone's own, and each SD card or USB drive. We have not been able to test this on a phone with an SD card yet; please tell us whether it works on yours.
+
+Changed:
+
+- **Moving through our menus plays the title screen's cursor sound** (the music picker, Options and Controls), instead of the confirm click on every move. Confirming still clicks.
+
+Your settings and high scores carry over. The Quest and Android APKs install over 1.2 (same signing key).
+
 ## 1.2.0 (2026-12-10): Japanese names
 
 Downloads (same as 1.1, new version numbers):

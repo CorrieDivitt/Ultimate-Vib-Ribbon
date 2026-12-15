@@ -28,8 +28,9 @@ namespace vib {
 // katakana, Japanese punctuation) as the original's Japanese text writes them: a
 // half-width katakana byte 0xA1-0xDF each, drawn from the Japanese line font, with
 // a voiced sound as its kana then the mark (0xDE or 0xDF). Hiragana shows as the
-// matching katakana (the disc's font has none). Kanji we have (vib/kanji.h) as
-// kanji_code(). Anything else becomes '?'.
+// matching katakana (the disc's font has none). Kanji we have (vib/kanji.h) and
+// Hangul (vib/hangul.h, decomposed Hangul put together first) as kanji_code().
+// Anything else becomes '?'.
 std::string to_font_text(const std::string& utf8);
 // In to_font_text()'s codes: a kana from the Japanese font, and the voicing marks,
 // which are drawn over the end of the kana before them and take no column.
