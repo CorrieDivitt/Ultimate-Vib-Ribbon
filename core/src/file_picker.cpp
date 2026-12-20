@@ -97,7 +97,14 @@ FilePicker::Action FilePicker::tick(const SettingsPanel::Input& in, double secon
   notice_seconds_ = std::max(0.0, notice_seconds_ - seconds);
   const auto l = lines();
   const int count = int(l.size());
-  if (in.cancel) return Action::Cancel;
+  // Back (owner, 2026-12-20): from down the list, first to the top row (Done, or Use
+  // this folder), so a long list is quick to leave; from the top row, back to the menus.
+  if (in.cancel) {
+    if (cursor_ == 0) return Action::Cancel;
+    cursor_ = 0, first_ = 0;
+    scroll_dir_ = 0, repeat_dir_ = 0;
+    return Action::Moved;
+  }
   // Up and down move (wrapping); held, they scroll: after 0.35 s, 25 rows a second,
   // after a second of it about 60 (owner: long lists took too long). Left and right
   // page through a long list.

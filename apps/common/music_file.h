@@ -1,6 +1,8 @@
 #pragma once
-// The player's own music: MP3 and FLAC files, decoded to what the game analyses
-// and plays, 44,100 Hz 16-bit stereo, as an audio CD would give it.
+// The player's own music, decoded to what the game analyses and plays, 44,100 Hz
+// 16-bit stereo, as an audio CD would give it. MP3, FLAC, WAV (also RF64 and Wave64),
+// AIFF/AIFC, Apple Lossless (.m4a), DSD (.dsf, .dff), Ogg Vorbis and Opus (.ogg, .oga,
+// .opus), and on Windows and Android AAC (.m4a, .aac).
 
 #include <cstdint>
 #include <string>
@@ -14,12 +16,15 @@ struct Music {
   std::uint32_t source_channels = 0;
 };
 
+// Whether the file's extension is one of the kinds above (case ignored).
+bool is_music_extension(const std::string& utf8_path);
+
 // Throws std::runtime_error with a plain message when the file cannot be read or
-// is not MP3 or FLAC.
+// is not one of the kinds above.
 Music load_music(const std::string& utf8_path);
 
 // The file's length as load_music() would give it (44.1 kHz frames), read without
-// decoding the sound (FLAC: its header; MP3: its frames counted), so a whole folder's
+// decoding the sound (from the header; MP3: its frames counted), so a whole folder's
 // table of contents can be had quickly. Throws as load_music does, including for a
 // file too short to make a course from.
 std::uint64_t probe_music_frames(const std::string& utf8_path);

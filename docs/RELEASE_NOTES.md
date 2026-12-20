@@ -2,6 +2,17 @@
 
 What changed in each release.
 
+## Next release (not out yet)
+
+New:
+
+- **More kinds of music files**: WAV (also RF64 and Wave64), AIFF, Apple Lossless and AAC (.m4a, .aac: the usual iTunes purchase), Ogg Vorbis, Opus, and DSD (.dsf and .dff, from Super Audio CDs and hi-res stores) join MP3 and FLAC. AAC is decoded by Windows or Android itself, so it is read on Windows, the Quest and Android phones (not yet in the Steam Frame's own build).
+- **Back to the top of the music list**: in the music picker, Back (or the button you gave it) jumps to Done at the top; pressed there, it leaves as before. Handy in a long folder of songs.
+
+Changed:
+
+- Your own music now takes less memory while it loads: each song is decoded in small pieces instead of whole at once. Songs sound and play exactly as before, with the same courses.
+
 ## 1.3.0 (2026-12-15): Korean names, SD cards, quieter menus
 
 Downloads (same as 1.2, new version numbers):

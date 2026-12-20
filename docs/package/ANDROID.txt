@@ -38,8 +38,9 @@ action to another of the four buttons; with a gamepad it gives any action any bu
 - Exit is on the title's menu.
 
 YOUR OWN MUSIC
-Put MP3 or FLAC files in the phone's Music folder. The first time you open the music
-picker the game asks whether it may read your music: allow it.
+Put music files in the phone's Music folder: MP3, FLAC, WAV, AIFF, AAC or Apple
+Lossless (.m4a, .aac), Ogg Vorbis, Opus, or DSD (.dsf, .dff). The first time you open the music picker the game asks
+whether it may read your music: allow it.
 Music somewhere else, or on an SD card: in the picker, choose Up a folder until you
 reach the list of storages (the phone's own is /storage/emulated/0, an SD card or USB
 drive is /storage/ and a code such as 1A2B-3C4D), then walk to your folder and choose

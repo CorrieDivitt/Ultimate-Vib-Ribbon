@@ -428,11 +428,7 @@ std::string utf8_of(const std::filesystem::path& p) {
   return std::string(u.begin(), u.end());
 }
 
-bool is_music_file(const std::filesystem::path& p) {
-  std::string ext = utf8_of(p.extension());
-  for (char& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
-  return ext == ".mp3" || ext == ".flac";
-}
+bool is_music_file(const std::filesystem::path& p) { return vibr::is_music_extension(utf8_of(p)); }
 
 #ifdef __ANDROID__
 // The headset's own Music folder (owner, S.2): with the storage permission the game reads
@@ -603,7 +599,7 @@ struct Args {
   int song = 0;  // 1-6 for a single song; 0 = the course's two
   bool fixed = false;
   bool smooth = false;
-  std::string music_file;     // one of the player's own MP3 or FLAC files, played as a one-track audio CD
+  std::string music_file;     // one of the player's own music files, played as a one-track audio CD
   bool vr = false;            // drawn for a headset: our staging round Vibri (off with the classic screen)
   bool headset = false;       // in a headset at all (OpenXR); `vr` is this unless the classic screen is on
   float vr_scale = 0.001f;    // metres per unit of the original's world in the headset

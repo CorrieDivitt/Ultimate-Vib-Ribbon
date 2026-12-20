@@ -34,7 +34,7 @@ Nothing of the game is in this repository or in the downloads: no code, pictures
 - **Options menu on every screen:** Start on a gamepad, P or Tab on the keyboard, the menu button on Touch controllers, or the on-screen button on a phone. In a song it pauses. Every setting shows the original game's value in brackets, so the original is always one glance away.
 - **Your own controls** (Options > Controls): give any action any button, separately for the gamepad, the keyboard and VR controllers, in songs and in the menus; on a phone, move each action to another of the four touch buttons. Setting a button another action had as its only one swaps them, so nothing is ever left without a button.
 - **Exit** is on the title menu (B jumps to it).
-- **Your own music** becomes courses, as the original does with audio CDs: pick tracks, play all of them, or in order; speed courses too. File and folder names in Japanese show as they are: kana in the disc's own Japanese font, kanji drawn from KanjiVG's strokes. Korean (Hangul) names show too, each syllable built from its letters.
+- **Your own music** becomes courses, as the original does with audio CDs: pick tracks, play all of them, or in order; speed courses too. MP3, FLAC, WAV, AIFF, Apple Lossless and AAC (.m4a), Ogg Vorbis, Opus and DSD (.dsf, .dff) files all work (AAC on Windows, the Quest and Android only). In the music picker, Back jumps to Done at the top of a long list; Back again leaves. File and folder names in Japanese show as they are: kana in the disc's own Japanese font, kanji drawn from KanjiVG's strokes. Korean (Hangul) names show too, each syllable built from its letters.
 
 ## Features
 

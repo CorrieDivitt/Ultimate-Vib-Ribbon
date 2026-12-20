@@ -33,7 +33,8 @@ class FilePicker {
     Up,         // go to the folder above: the app lists it and calls show()
     UseFolder,  // Folder mode: this folder is the music folder
     Done,       // Files mode: the ticked files (ticked()) are the CD
-    Cancel,     // back to the menus
+    Cancel,     // back to the menus (back pressed on the top row; lower down it
+                // moves the cursor to the top row first)
   };
 
   // `font`: the settings panel, for its line font and words.

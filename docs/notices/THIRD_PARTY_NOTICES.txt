@@ -19,8 +19,11 @@ What the programs are built from
 --------------------------------
 Program                       Library (version)                         Licence
 All Windows programs          SDL 3.2.26                                Zlib
-Vib-Ribbon, Vib-Ribbon VR     dr_libs (dr_mp3, dr_flac), commit e381981 Unlicense or MIT-0 (choice)
+Vib-Ribbon, Vib-Ribbon VR     dr_libs (dr_mp3, dr_flac, dr_wav), e381981 Unlicense or MIT-0 (choice)
                               minimp3 (inside dr_mp3)                   CC0-1.0
+                              Apple ALAC decoder, commit c38887c        Apache-2.0
+                              stb_vorbis, commit 033efa1                MIT or Unlicense (choice)
+                              libopus 1.5.2                             BSD-3-Clause
                               Khronos OpenXR loader 1.1.65              Apache-2.0 (some files Apache-2.0 OR MIT)
                               JsonCpp (inside the OpenXR loader)        Public domain / MIT
                               Vulkan headers (compiled in, not shipped) Apache-2.0 OR MIT
@@ -32,6 +35,8 @@ Quest 3 APK (Android)         the above but Dear ImGui, plus:
                               android-jni-wrappers (OpenXR loader)      BSL-1.0
                               LLVM libc++ (libc++_shared.so)            Apache-2.0 WITH LLVM-exception
 The Windows programs link Microsoft's C++ runtime in (no separate notice is needed).
+AAC files are decoded by the system: Media Foundation on Windows, the NDK media library
+on Android (nothing of either is shipped).
 
 ==============================================================================
 SDL 3 (Zlib licence)
@@ -96,7 +101,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-dr_libs: dr_mp3 and dr_flac (Unlicense or MIT No Attribution)
+dr_libs: dr_mp3, dr_flac and dr_wav (Unlicense or MIT No Attribution)
 ==============================================================================
 
 This software is available as a choice of the following licenses. Choose
@@ -156,6 +161,110 @@ To the extent possible under law, the author(s) have dedicated all copyright
 and related and neighboring rights to this software to the public domain worldwide.
 This software is distributed without any warranty.
 See <http://creativecommons.org/publicdomain/zero/1.0/>.
+
+==============================================================================
+stb_vorbis (MIT, or public domain; the choice is the user's)
+==============================================================================
+
+https://github.com/nothings/stb
+
+This software is available under 2 licenses -- choose whichever you prefer.
+------------------------------------------------------------------------------
+ALTERNATIVE A - MIT License
+Copyright (c) 2017 Sean Barrett
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+------------------------------------------------------------------------------
+ALTERNATIVE B - Public Domain (www.unlicense.org)
+This is free and unencumbered software released into the public domain.
+Anyone is free to copy, modify, publish, use, compile, sell, or distribute this
+software, either in source code form or as a compiled binary, for any purpose,
+commercial or non-commercial, and by any means.
+In jurisdictions that recognize copyright laws, the author or authors of this
+software dedicate any and all copyright interest in the software to the public
+domain. We make this dedication for the benefit of the public at large and to
+the detriment of our heirs and successors. We intend this dedication to be an
+overt act of relinquishment in perpetuity of all present and future rights to
+this software under copyright law.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+==============================================================================
+libopus (BSD 3-clause licence)
+==============================================================================
+
+https://opus-codec.org
+
+Copyright 2001-2023 Xiph.Org, Skype Limited, Octasic,
+                    Jean-Marc Valin, Timothy B. Terriberry,
+                    CSIRO, Gregory Maxwell, Mark Borgerding,
+                    Erik de Castro Lopo, Mozilla, Amazon
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+- Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+- Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+- Neither the name of Internet Society, IETF or IETF Trust, nor the
+names of specific contributors, may be used to endorse or promote
+products derived from this software without specific prior written
+permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER
+OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Opus is subject to the royalty-free patent licenses which are
+specified at:
+
+Xiph.Org Foundation:
+https://datatracker.ietf.org/ipr/1524/
+
+Microsoft Corporation:
+https://datatracker.ietf.org/ipr/1914/
+
+Broadcom Corporation:
+https://datatracker.ietf.org/ipr/1526/
+
+==============================================================================
+Apple Lossless (ALAC) decoder (Apache License 2.0)
+==============================================================================
+
+https://github.com/macosforge/alac (the decoder only, unchanged)
+Copyright (c) 2011 Apple Inc. All rights reserved.
+Licensed under the Apache License, Version 2.0; the licence's text is in the
+OpenXR loader's section below.
 
 ==============================================================================
 Khronos OpenXR loader (Apache License 2.0; some files Apache-2.0 OR MIT)

@@ -54,7 +54,8 @@ In the headset: Library, then "Unknown sources" in its list of filters, then Vib
 - An Xbox or other Bluetooth gamepad paired with the headset works too.
 
 YOUR OWN MUSIC
-Put MP3 or FLAC files in the headset's Music folder: plug it into the PC, allow file
+Put music files (MP3, FLAC, WAV, AIFF, AAC or Apple Lossless .m4a, Ogg, Opus, DSD)
+in the headset's Music folder: plug it into the PC, allow file
 access in the headset, and copy them in Windows' Explorer (Quest 3 > Internal shared
 storage > Music; folders inside it are fine). The first time you open the music picker
 in the game, the headset asks whether the game may read your music: allow it.

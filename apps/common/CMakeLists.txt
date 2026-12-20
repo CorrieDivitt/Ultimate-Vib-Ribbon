@@ -62,18 +62,63 @@ add_library(vib_render STATIC line_renderer.cpp ${shader_incs})
 target_include_directories(vib_render PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" PRIVATE "${shader_out}")
 target_link_libraries(vib_render PUBLIC ${VIB_SDL} PRIVATE vib_warnings Vulkan::Vulkan)
 
-# The player's own music: MP3 and FLAC (dr_mp3 and dr_flac by David Reid, public
-# domain or MIT-0), pinned to one commit.
+# The player's own music: MP3, FLAC, WAV and AIFF (dr_mp3, dr_flac and dr_wav by David
+# Reid, public domain or MIT-0), pinned to one commit; Apple Lossless with Apple's own
+# decoder (Apache 2.0), pinned too; Ogg Vorbis with stb_vorbis (public domain or MIT)
+# and Opus with libopus (BSD), pinned; DSD with our own code; AAC with the system's
+# decoder (Windows' Media Foundation, Android's NDK media library).
 FetchContent_Declare(dr_libs
   GIT_REPOSITORY https://github.com/mackron/dr_libs.git
   GIT_TAG e381981afa52800b9a3864df548353ff67252fbc
   SOURCE_SUBDIR no-build)  # headers only: fetched, not built
-FetchContent_MakeAvailable(dr_libs)
-add_library(vib_music STATIC music_file.cpp decoders.cpp)
-target_include_directories(vib_music PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_include_directories(vib_music SYSTEM PRIVATE "${dr_libs_SOURCE_DIR}")
-target_link_libraries(vib_music PRIVATE vib_warnings)
+FetchContent_Declare(alac
+  GIT_REPOSITORY https://github.com/macosforge/alac.git
+  GIT_TAG c38887c5c5e64a4b31108733bd79ca9b2496d987
+  SOURCE_SUBDIR no-build)  # its own makefile is not used: built below
+FetchContent_Declare(stb
+  GIT_REPOSITORY https://github.com/nothings/stb.git
+  GIT_TAG 033efa1bcb750136ac98e997d53833b758e0089b
+  SOURCE_SUBDIR no-build)  # stb_vorbis.c only, built below
+set(OPUS_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
+set(OPUS_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(OPUS_INSTALL_PKG_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
+set(OPUS_INSTALL_CMAKE_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(opus
+  GIT_REPOSITORY https://github.com/xiph/opus.git
+  GIT_TAG ddbe48383984d56acd9e1ab6a090c54ca6b735a6  # v1.5.2
+  EXCLUDE_FROM_ALL)
+FetchContent_MakeAvailable(dr_libs alac stb opus)
+enable_language(C)  # (the ALAC decoder is partly C)
+set(alac_codec "${alac_SOURCE_DIR}/codec")
+add_library(vib_alac STATIC
+  "${alac_codec}/ALACDecoder.cpp" "${alac_codec}/ALACBitUtilities.c" "${alac_codec}/EndianPortable.c"
+  "${alac_codec}/ag_dec.c" "${alac_codec}/dp_dec.c" "${alac_codec}/matrix_dec.c")
+target_include_directories(vib_alac SYSTEM PUBLIC "${alac_codec}")
+# Its byte-order code knows little-endian only by x86 compiler names; every target here
+# (x64 with MSVC, ARM64) is little-endian.
+target_compile_definitions(vib_alac PRIVATE TARGET_RT_LITTLE_ENDIAN=1)
 # Their code is not ours to warn about.
+if(MSVC)
+  target_compile_options(vib_alac PRIVATE /W0 /WX-)
+else()
+  target_compile_options(vib_alac PRIVATE -w -Wno-error)
+endif()
+add_library(vib_vorbis STATIC vorbis.c)  # (on its own: our warning flags are not for C)
+target_include_directories(vib_vorbis PRIVATE "${stb_SOURCE_DIR}")
+if(MSVC)
+  target_compile_options(vib_vorbis PRIVATE /W0 /WX-)
+else()
+  target_compile_options(vib_vorbis PRIVATE -w -Wno-error)
+endif()
+add_library(vib_music STATIC music_file.cpp music_alac.cpp music_dsd.cpp music_ogg.cpp music_aac.cpp decoders.cpp)
+target_include_directories(vib_music PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_include_directories(vib_music SYSTEM PRIVATE "${dr_libs_SOURCE_DIR}" "${stb_SOURCE_DIR}")
+target_link_libraries(vib_music PRIVATE vib_warnings vib_alac vib_vorbis opus)
+if(WIN32)
+  target_link_libraries(vib_music PRIVATE mfplat mfreadwrite mfuuid ole32)
+elseif(ANDROID)
+  target_link_libraries(vib_music PRIVATE mediandk)
+endif()
 if(MSVC)
   set_source_files_properties(decoders.cpp PROPERTIES COMPILE_OPTIONS "/W0;/WX-")
 else()

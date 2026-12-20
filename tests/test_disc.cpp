@@ -1456,8 +1456,8 @@ TEST(disc_sces02873_file_picker_ticks_files_and_draws_every_row) {
   Iso9660 iso(disc);
   const GameText words = GameText::from_exe(iso.read("MAIN_G.EXE"));
   using A = FilePicker::Action;
-  SettingsPanel::Input up, down, confirm, cancel, none;
-  up.up = down.down = confirm.confirm = cancel.cancel = true;
+  SettingsPanel::Input up, down, right, confirm, cancel, none;
+  up.up = down.down = right.right = confirm.confirm = cancel.cancel = true;
   for (int language = 0; language < 5; ++language) {
     const Pak game(iso.read("GAME/" + language_prefix(language) + "FILES.PAK"));
     SettingsPanel panel(game, language, &words);
@@ -1506,6 +1506,9 @@ TEST(disc_sces02873_file_picker_ticks_files_and_draws_every_row) {
     CHECK(p.tick(confirm, 0.02) == A::Cleared && p.ticked().empty() && p.rows()[0].find("(") == std::string::npos);
     CHECK(p.tick(confirm, 0.02) == A::None);
     CHECK(p.start() == A::None);  // (nothing ticked: Start does not play)
+    // Back (owner): from lower down, first to the top row (Done); from there, out.
+    CHECK(p.tick(cancel, 0.02) == A::Moved && !p.entry());
+    CHECK(p.tick(confirm, 0.02) == A::None);  // (on Done, nothing ticked)
     CHECK(p.tick(cancel, 0.02) == A::Cancel);
     // A long list: held down, it scrolls (a press, then 0.35 s, then fast) and stops at the end.
     {
@@ -1527,6 +1530,14 @@ TEST(disc_sces02873_file_picker_ticks_files_and_draws_every_row) {
       CHECK(!p.entry());  // back at the top (Done, Up a folder, Clear selection, then the first song)
       p.tick(down, 0.02), p.tick(down, 0.02), p.tick(down, 0.02);
       CHECK(p.entry() && p.entry()->name == "Song 1.mp3");
+      // Back from far down the list goes to Done at the top, its row shown first.
+      for (int k = 0; k < 15; ++k) p.tick(right, 0.02), p.tick(none, 0.02);  // 15 pages down
+      CHECK(p.entry() && p.entry()->name.rfind("Song 1", 0) == 0 && p.entry()->name.size() == 12);  // (Song 1xx.mp3)
+      CHECK(p.tick(cancel, 0.02) == A::Moved && !p.entry());
+      p.tick(down, 0.02), p.tick(down, 0.02), p.tick(down, 0.02);
+      CHECK(p.entry() && p.entry()->name == "Song 1.mp3");
+      p.tick(up, 0.02), p.tick(up, 0.02), p.tick(up, 0.02);
+      CHECK(p.tick(cancel, 0.02) == A::Cancel);
     }
     // "No music here" for 3 s when a folder with nothing playable is chosen.
     {
