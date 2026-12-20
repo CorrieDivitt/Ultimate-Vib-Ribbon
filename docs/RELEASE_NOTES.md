@@ -2,7 +2,13 @@
 
 What changed in each release.
 
-## Next release (not out yet)
+## 1.4.0 (2026-12-20): more kinds of music files
+
+Downloads (same as 1.3, new version numbers):
+
+- **Windows, monitor and PC VR**: `Ultimate-Vib-Ribbon-Windows-1.4.0.zip`
+- **Meta Quest 3**: `Vib-Ribbon-VR-Quest-1.4.0.zip`
+- **Android phones and tablets**, **experimental, feedback welcome**: `Vib-Ribbon-Android-1.4.0-experimental.zip`
 
 New:
 
@@ -12,6 +18,8 @@ New:
 Changed:
 
 - Your own music now takes less memory while it loads: each song is decoded in small pieces instead of whole at once. Songs sound and play exactly as before, with the same courses.
+
+Your settings and high scores carry over, and your songs give the same courses as before. The Quest and Android APKs install over 1.3 (same signing key).
 
 ## 1.3.0 (2026-12-15): Korean names, SD cards, quieter menus
 
